@@ -10,22 +10,24 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import java.io.Serializable;
 import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 /**
+ * Entidade que representa um Imóvel cadastrado na prefeitura.
  *
  * @author eduardo
  */
 @Entity
 @Table(name = "tb_imovel")
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class Imovel extends PersistenceEntity {
+@EqualsAndHashCode(callSuper = false)
+public class Imovel extends PersistenceEntity implements Serializable {
 
     @Column(nullable = false, unique = true)
     private String inscricaoImobiliaria;
@@ -48,15 +50,13 @@ public class Imovel extends PersistenceEntity {
     private Endereco endereco;
 
     // Vários imóveis pertencem a um único Contribuinte
-    // A coluna FK "contribuinte_id" fica na tabela imovel
     @ManyToOne
     @JoinColumn(name = "contribuinte_id", nullable = false)
     private Contribuinte contribuinte;
 
     public Double calcularValorVenal() {
-        // calculo de valor venal
-        double valorM2Terreno    = 500.0;  // R$ por m² de terreno
-        double valorM2Construcao = 800.0;  // R$ por m² construído
+        double valorM2Terreno    = 500.0;
+        double valorM2Construcao = 800.0;
         return (this.areaTerreno * valorM2Terreno) + (this.areaConstruida * valorM2Construcao);
     }
 

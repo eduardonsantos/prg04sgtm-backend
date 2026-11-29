@@ -21,10 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Controller REST para o gerenciamento de Impostos.
- * Mapeado para o caminho plural em português sem acentos: /api/v1/impostos
+ * Mapeado para o caminho plural em português sem acentos: /impostos
+ *
+ * @author Eduardo Nascimento
+ * @apiNote Controller da API REST v1 responsável pelas operações de impostos.
  */
 @RestController
-@RequestMapping(path = "/api/v1/impostos", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(path = "/impostos")
 @RequiredArgsConstructor
 public class ImpostoController {
 
@@ -39,7 +42,9 @@ public class ImpostoController {
      * @return ResponseEntity com status 201 Created e o DTO do imposto criado
      * @author eduardo
      */
-    @PostMapping
+    @PostMapping(path = "/save",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ImpostoResponseDto> salvar(@Valid @RequestBody ImpostoRequestDto dto) {
         Imposto entity = dto.paraEntidade();
         Imposto salvo = impostoService.salvar(entity);
@@ -54,7 +59,7 @@ public class ImpostoController {
      * @return ResponseEntity com status 200 OK e a lista de DTOs dos impostos ativos
      * @author eduardo
      */
-    @GetMapping
+    @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<ImpostoResponseDto>> listarAtivos() {
         List<Imposto> ativos = impostoService.listarAtivos();
         List<ImpostoResponseDto> response = ativos.stream()
@@ -72,8 +77,8 @@ public class ImpostoController {
      * @return ResponseEntity com status 200 OK ou 404 Not Found se inexistente ou inativo
      * @author eduardo
      */
-    @GetMapping("/{id}")
-    public ResponseEntity<ImpostoResponseDto> buscarPorId(@PathVariable Long id) {
+    @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ImpostoResponseDto> buscarPorId(@PathVariable("id") Long id) {
         try {
             Imposto entity = impostoService.buscarPorId(id);
             if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
@@ -90,20 +95,24 @@ public class ImpostoController {
 
     /**
      * Responsabilidade: Atualizar descrição, ano de exercício e alíquotas do imposto.
-     * Status HTTP: Retorna 200 OK com o DTO atualizado; retorna 404 Not Found se inexistente.
+     * Status HTTP: Retorna 204 No Content; retorna 404 Not Found se inexistente.
      *
      * @apiNote Atualiza os dados de um imposto existente (descrição, ano de exercício e alíquotas).
-     * @param id identificador do imposto a ser atualizado
      * @param dto novos dados do imposto
-     * @return ResponseEntity com status 200 OK e o DTO atualizado, ou 404 Not Found
+     * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
-    @PutMapping("/{id}")
-    public ResponseEntity<ImpostoResponseDto> atualizar(@PathVariable Long id, @Valid @RequestBody ImpostoRequestDto dto) {
+    @PutMapping(path = "/update",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody ImpostoRequestDto dto) {
+        if (dto.id() == null) {
+            throw new IllegalArgumentException("O ID do imposto é obrigatório para atualização.");
+        }
         try {
             Imposto entity = dto.paraEntidade();
-            Imposto atualizado = impostoService.atualizar(id, entity);
-            return ResponseEntity.ok(ImpostoResponseDto.deEntidade(atualizado));
+            impostoService.atualizar(dto.id(), entity);
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (IllegalArgumentException e) {
             if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
                 throw e;
@@ -121,8 +130,8 @@ public class ImpostoController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> inativar(@PathVariable Long id) {
+    @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         try {
             impostoService.inativar(id);
             return ResponseEntity.noContent().build();

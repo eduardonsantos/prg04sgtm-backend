@@ -110,7 +110,7 @@ prg04sgtm-backend/                        # Raiz do repositório
 
 Cada módulo de negócio (`boleto`, `contribuinte`, `imovel`, `imposto`, `lancamento`, `pagamento`, `usuario`) segue a separação em camadas:
 
-- **`controller/`**: Exposição dos endpoints REST (`/api/v1/...`), validação de entrada e retorno de DTOs.
+- **`controller/`**: Exposição dos endpoints REST, validação de entrada e retorno de DTOs.
 - **`dto/`**: Objetos de requisição (`*RequestDto`) e resposta (`*ResponseDto`) para desacoplar a API das entidades JPA.
 - **`entity/`**: Entidades JPA mapeadas para as tabelas do PostgreSQL.
 - **`repository/`**: Interfaces Spring Data JPA para persistência e consultas.
@@ -165,17 +165,20 @@ Ao iniciar a aplicação com o banco sem usuários ativos, a classe `ProgramInit
 
 ## Endpoints Principais da API
 
-Todos os recursos estão versionados sob o prefixo `/api/v1`:
+Os recursos usam os caminhos base abaixo. Para todos eles, a listagem usa `GET /findall`,
+a criação `POST /save`, a busca individual `GET /{id}`, a atualização `PUT /update`
+(com o `id` no corpo e resposta `204 No Content`) e a exclusão lógica
+`DELETE /delete/{id}`:
 
 | Módulo | Base URL | Operações disponíveis |
 | :--- | :--- | :--- |
-| **Boletos** | `/api/v1/boletos` | `POST`, `GET`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}`, `PATCH /{id}/status` |
-| **Contribuintes** | `/api/v1/contribuintes` | `POST`, `GET`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` |
-| **Imóveis** | `/api/v1/imoveis` | `POST`, `GET`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` |
-| **Impostos** | `/api/v1/impostos` | `POST`, `GET`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` |
-| **Lançamentos** | `/api/v1/lancamentos` | `POST`, `GET`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` |
-| **Pagamentos** | `/api/v1/pagamentos` | `POST`, `GET`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}` |
-| **Usuários** | `/api/v1/usuarios` | `POST`, `GET`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}`, `POST /login` |
+| **Boletos** | `/boletos` | Rotas comuns; `PATCH /{id}/status` |
+| **Contribuintes** | `/contribuintes` | Rotas comuns |
+| **Imóveis** | `/imoveis` | Rotas comuns |
+| **Impostos** | `/impostos` | Rotas comuns |
+| **Lançamentos** | `/lancamentos` | Rotas comuns |
+| **Pagamentos** | `/pagamentos` | Rotas comuns |
+| **Usuários** | `/usuarios` | Rotas comuns; `POST /login` |
 
 ---
 

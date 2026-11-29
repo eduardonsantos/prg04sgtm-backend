@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package br.com.ifba.usuario.entity;
 
 import br.com.ifba.infrastructure.entity.PersistenceEntity;
@@ -10,24 +6,26 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 /**
+ * Entidade que representa um Usuário do sistema de tributos municipais.
  *
  * @author eduardo
  */
 @Entity
 @Table(name = "tb_usuario")
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class Usuario extends PersistenceEntity { 
+@EqualsAndHashCode(callSuper = false)
+public class Usuario extends PersistenceEntity implements Serializable {
 
     @Column(nullable = false)
     private String nome;
@@ -40,10 +38,10 @@ public class Usuario extends PersistenceEntity {
 
     @Column(name = "nivel_acesso", nullable = false)
     private String nivelAcesso;
-    
+
     @Column(name = "ativo", nullable = false, columnDefinition = "boolean default true")
     private Boolean ativo = true;
-    
+
     @OneToMany(mappedBy = "usuario")
     private List<Pagamento> pagamentos = new ArrayList<>();
 

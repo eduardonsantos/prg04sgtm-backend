@@ -21,10 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Controller REST para o gerenciamento de Contribuintes.
- * Mapeado para o caminho plural em português sem acentos: /api/v1/contribuintes
+ * Mapeado para o caminho plural em português sem acentos: /contribuintes
+ *
+ * @author Eduardo Nascimento
+ * @apiNote Controller da API REST v1 responsável pelas operações de contribuintes.
  */
 @RestController
-@RequestMapping(path = "/api/v1/contribuintes", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(path = "/contribuintes")
 @RequiredArgsConstructor
 public class ContribuinteController {
 
@@ -39,7 +42,9 @@ public class ContribuinteController {
      * @return ResponseEntity com status 201 Created e o DTO do contribuinte criado
      * @author eduardo
      */
-    @PostMapping
+    @PostMapping(path = "/save",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ContribuinteResponseDto> salvar(@Valid @RequestBody ContribuinteRequestDto dto) {
         Contribuinte entity = dto.paraEntidade();
         Contribuinte salvo = contribuinteService.salvar(entity);
@@ -54,7 +59,7 @@ public class ContribuinteController {
      * @return ResponseEntity com status 200 OK e a lista de DTOs dos contribuintes ativos
      * @author eduardo
      */
-    @GetMapping
+    @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<ContribuinteResponseDto>> listarAtivos() {
         List<Contribuinte> ativos = contribuinteService.listarAtivos();
         List<ContribuinteResponseDto> response = ativos.stream()
@@ -72,8 +77,8 @@ public class ContribuinteController {
      * @return ResponseEntity com status 200 OK ou 404 Not Found se inexistente ou inativo
      * @author eduardo
      */
-    @GetMapping("/{id}")
-    public ResponseEntity<ContribuinteResponseDto> buscarPorId(@PathVariable Long id) {
+    @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ContribuinteResponseDto> buscarPorId(@PathVariable("id") Long id) {
         try {
             Contribuinte entity = contribuinteService.buscarPorId(id);
             if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
@@ -90,20 +95,24 @@ public class ContribuinteController {
 
     /**
      * Responsabilidade: Atualizar integralmente os dados de um contribuinte e seu respectivo endereço.
-     * Status HTTP: Retorna 200 OK com o DTO atualizado se sucesso; retorna 404 Not Found se não existir.
+     * Status HTTP: Retorna 204 No Content se sucesso; retorna 404 Not Found se não existir.
      *
      * @apiNote Atualiza os dados de um contribuinte existente.
-     * @param id identificador do contribuinte a ser atualizado
      * @param dto novos dados do contribuinte
-     * @return ResponseEntity com status 200 OK e o DTO atualizado, ou 404 Not Found
+     * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
-    @PutMapping("/{id}")
-    public ResponseEntity<ContribuinteResponseDto> atualizar(@PathVariable Long id, @Valid @RequestBody ContribuinteRequestDto dto) {
+    @PutMapping(path = "/update",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody ContribuinteRequestDto dto) {
+        if (dto.id() == null) {
+            throw new IllegalArgumentException("O ID do contribuinte é obrigatório para atualização.");
+        }
         try {
             Contribuinte entity = dto.paraEntidade();
-            Contribuinte atualizado = contribuinteService.atualizar(id, entity);
-            return ResponseEntity.ok(ContribuinteResponseDto.deEntidade(atualizado));
+            contribuinteService.atualizar(dto.id(), entity);
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (IllegalArgumentException e) {
             if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
                 throw e;
@@ -121,8 +130,8 @@ public class ContribuinteController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> inativar(@PathVariable Long id) {
+    @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         try {
             contribuinteService.inativar(id);
             return ResponseEntity.noContent().build();

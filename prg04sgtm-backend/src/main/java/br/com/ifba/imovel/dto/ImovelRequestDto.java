@@ -12,6 +12,8 @@ import jakarta.validation.constraints.Positive;
  * DTO record de requisição para cadastro e atualização de Imóvel.
  */
 public record ImovelRequestDto(
+    Long id,
+
     @NotBlank(message = "A inscrição imobiliária é obrigatória")
     String inscricaoImobiliaria,
 

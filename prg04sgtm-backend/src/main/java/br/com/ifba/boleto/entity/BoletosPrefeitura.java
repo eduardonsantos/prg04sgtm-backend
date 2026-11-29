@@ -8,23 +8,25 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.io.Serializable;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 /**
- 
+ * Entidade que representa um Boleto da Prefeitura gerado para pagamento de impostos.
+ *
  * @author eduardo
  */
 @Entity
 @Table(name = "tb_boleto_prefeitura")
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class BoletosPrefeitura extends PersistenceEntity implements GeradorDocumentos {
+@EqualsAndHashCode(callSuper = false)
+public class BoletosPrefeitura extends PersistenceEntity implements Serializable, GeradorDocumentos {
 
     @Column(nullable = false, unique = true, length = 44)
     private String numeroCodigoBarras;

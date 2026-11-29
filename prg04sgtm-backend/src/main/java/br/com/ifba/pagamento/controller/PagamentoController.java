@@ -23,10 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Controller REST para o gerenciamento de Pagamentos.
- * Mapeado para o caminho plural em português sem acentos: /api/v1/pagamentos
+ * Mapeado para o caminho plural em português sem acentos: /pagamentos
+ *
+ * @author Eduardo Nascimento
+ * @apiNote Controller da API REST v1 responsável pelas operações de pagamentos.
  */
 @RestController
-@RequestMapping(path = "/api/v1/pagamentos", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(path = "/pagamentos")
 @RequiredArgsConstructor
 public class PagamentoController {
 
@@ -41,7 +44,9 @@ public class PagamentoController {
      * @return ResponseEntity com status 201 Created e o DTO do pagamento registrado
      * @author eduardo
      */
-    @PostMapping
+    @PostMapping(path = "/save",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PagamentoResponseDto> salvar(@Valid @RequestBody PagamentoRequestDto dto) {
         Pagamento salvo = pagamentoService.salvar(dto.boletoId(), dto.usuarioId());
         return ResponseEntity.status(HttpStatus.CREATED).body(PagamentoResponseDto.deEntidade(salvo));
@@ -55,7 +60,7 @@ public class PagamentoController {
      * @return ResponseEntity com status 200 OK e a lista de DTOs dos pagamentos
      * @author eduardo
      */
-    @GetMapping
+    @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<PagamentoResponseDto>> listarAtivos() {
         List<Pagamento> ativos = pagamentoService.listarAtivos();
         List<PagamentoResponseDto> response = ativos.stream()
@@ -73,8 +78,8 @@ public class PagamentoController {
      * @return ResponseEntity com status 200 OK ou 404 Not Found se inexistente ou inativo
      * @author eduardo
      */
-    @GetMapping("/{id}")
-    public ResponseEntity<PagamentoResponseDto> buscarPorId(@PathVariable Long id) {
+    @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<PagamentoResponseDto> buscarPorId(@PathVariable("id") Long id) {
         try {
             Pagamento entity = pagamentoService.buscarPorId(id);
             if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
@@ -91,16 +96,20 @@ public class PagamentoController {
 
     /**
      * Responsabilidade: Atualizar dados de um registro de pagamento.
-     * Status HTTP: Retorna 200 OK com o DTO atualizado; retorna 404 Not Found se não existir.
+     * Status HTTP: Retorna 204 No Content; retorna 404 Not Found se não existir.
      *
      * @apiNote Atualiza dados de um pagamento existente.
-     * @param id identificador do pagamento
      * @param dto dados do pagamento
-     * @return ResponseEntity com status 200 OK e o DTO atualizado, ou 404 Not Found
+     * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
-    @PutMapping("/{id}")
-    public ResponseEntity<PagamentoResponseDto> atualizar(@PathVariable Long id, @Valid @RequestBody PagamentoRequestDto dto) {
+    @PutMapping(path = "/update",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody PagamentoRequestDto dto) {
+        if (dto.id() == null) {
+            throw new IllegalArgumentException("O ID do pagamento é obrigatório para atualização.");
+        }
         try {
             Pagamento entity = new Pagamento();
             BoletosPrefeitura boleto = new BoletosPrefeitura();
@@ -109,8 +118,8 @@ public class PagamentoController {
             usuario.setId(dto.usuarioId());
             entity.setBoletoPrefeitura(boleto);
             entity.setUsuario(usuario);
-            Pagamento atualizado = pagamentoService.atualizar(id, entity);
-            return ResponseEntity.ok(PagamentoResponseDto.deEntidade(atualizado));
+            pagamentoService.atualizar(dto.id(), entity);
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (IllegalArgumentException e) {
             if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
                 throw e;
@@ -128,8 +137,8 @@ public class PagamentoController {
      * @return ResponseEntity com status 204 No Content se estornado, ou 404 Not Found
      * @author eduardo
      */
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> estornar(@PathVariable Long id) {
+    @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> estornar(@PathVariable("id") Long id) {
         try {
             pagamentoService.estornar(id);
             return ResponseEntity.noContent().build();

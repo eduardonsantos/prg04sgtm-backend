@@ -10,6 +10,8 @@ import java.time.LocalDate;
  * DTO record de requisição para criação/atualização de Boleto da Prefeitura.
  */
 public record BoletosPrefeituraRequestDto(
+    Long id,
+
     String numeroCodigoBarras,
 
     @NotNull(message = "O valor do boleto é obrigatório")

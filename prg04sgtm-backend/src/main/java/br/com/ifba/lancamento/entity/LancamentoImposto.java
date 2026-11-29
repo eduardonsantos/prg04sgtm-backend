@@ -1,4 +1,5 @@
 package br.com.ifba.lancamento.entity;
+
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.infrastructure.entity.PersistenceEntity;
@@ -10,25 +11,27 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 /**
+ * Entidade que representa um Lançamento de Imposto sobre um Imóvel.
+ *
  * @author Sistema de Tributos
  */
 @Entity
 @Table(name = "tb_lancamento_imposto")
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class LancamentoImposto extends PersistenceEntity {
+@EqualsAndHashCode(callSuper = false)
+public class LancamentoImposto extends PersistenceEntity implements Serializable {
 
     @Column(nullable = false)
     private Integer ano;
@@ -71,14 +74,14 @@ public class LancamentoImposto extends PersistenceEntity {
 
         for (int i = 1; i <= quantidadeParcelas; i++) {
             BoletosPrefeitura boleto = new BoletosPrefeitura();
-            
+
             // Gerando um código de barras numérico
             StringBuilder codigoBarras = new StringBuilder();
             for (int j = 0; j < 44; j++) {
-                codigoBarras.append((int) (Math.random() * 10)); // Sorteia um número de 0 a 9
+                codigoBarras.append((int) (Math.random() * 10));
             }
             boleto.setNumeroCodigoBarras(codigoBarras.toString());
-            
+
             boleto.setValorBoleto(valorParcela);
             boleto.setDataVencimento(LocalDate.now().plusMonths(i));
             boleto.setStatus("PENDENTE");

@@ -21,10 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Controller REST para o gerenciamento de Lançamentos de Impostos.
- * Mapeado para o caminho plural em português sem acentos: /api/v1/lancamentos
+ * Mapeado para o caminho plural em português sem acentos: /lancamentos
+ *
+ * @author Eduardo Nascimento
+ * @apiNote Controller da API REST v1 responsável pelas operações de lançamentos de impostos.
  */
 @RestController
-@RequestMapping(path = "/api/v1/lancamentos", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(path = "/lancamentos")
 @RequiredArgsConstructor
 public class LancamentoImpostoController {
 
@@ -39,7 +42,9 @@ public class LancamentoImpostoController {
      * @return ResponseEntity com status 201 Created e o DTO do lançamento criado
      * @author eduardo
      */
-    @PostMapping
+    @PostMapping(path = "/save",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<LancamentoImpostoResponseDto> salvar(@Valid @RequestBody LancamentoImpostoRequestDto dto) {
         LancamentoImposto entity = dto.paraEntidade();
         LancamentoImposto salvo = lancamentoService.salvar(entity, dto.quantidadeParcelas());
@@ -54,7 +59,7 @@ public class LancamentoImpostoController {
      * @return ResponseEntity com status 200 OK e a lista de DTOs dos lançamentos
      * @author eduardo
      */
-    @GetMapping
+    @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<LancamentoImpostoResponseDto>> listarAtivos() {
         List<LancamentoImposto> ativos = lancamentoService.listarAtivos();
         List<LancamentoImpostoResponseDto> response = ativos.stream()
@@ -72,8 +77,8 @@ public class LancamentoImpostoController {
      * @return ResponseEntity com status 200 OK ou 404 Not Found se inexistente ou inativo
      * @author eduardo
      */
-    @GetMapping("/{id}")
-    public ResponseEntity<LancamentoImpostoResponseDto> buscarPorId(@PathVariable Long id) {
+    @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<LancamentoImpostoResponseDto> buscarPorId(@PathVariable("id") Long id) {
         try {
             LancamentoImposto entity = lancamentoService.buscarPorId(id);
             if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
@@ -90,20 +95,24 @@ public class LancamentoImpostoController {
 
     /**
      * Responsabilidade: Atualizar as informações de cálculo ou tributo de um lançamento existente.
-     * Status HTTP: Retorna 200 OK com o DTO atualizado; retorna 404 Not Found se não encontrado.
+     * Status HTTP: Retorna 204 No Content; retorna 404 Not Found se não encontrado.
      *
      * @apiNote Atualiza um lançamento de imposto existente.
-     * @param id identificador do lançamento
      * @param dto dados para atualização
-     * @return ResponseEntity com status 200 OK e o DTO atualizado, ou 404 Not Found
+     * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
-    @PutMapping("/{id}")
-    public ResponseEntity<LancamentoImpostoResponseDto> atualizar(@PathVariable Long id, @Valid @RequestBody LancamentoImpostoRequestDto dto) {
+    @PutMapping(path = "/update",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody LancamentoImpostoRequestDto dto) {
+        if (dto.id() == null) {
+            throw new IllegalArgumentException("O ID do lançamento é obrigatório para atualização.");
+        }
         try {
             LancamentoImposto entity = dto.paraEntidade();
-            LancamentoImposto atualizado = lancamentoService.atualizar(id, entity);
-            return ResponseEntity.ok(LancamentoImpostoResponseDto.deEntidade(atualizado));
+            lancamentoService.atualizar(dto.id(), entity);
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (IllegalArgumentException e) {
             if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
                 throw e;
@@ -121,8 +130,8 @@ public class LancamentoImpostoController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> inativar(@PathVariable Long id) {
+    @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         try {
             lancamentoService.inativar(id);
             return ResponseEntity.noContent().build();

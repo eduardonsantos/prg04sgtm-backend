@@ -23,10 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Controller REST para o gerenciamento de Boletos da Prefeitura.
- * Mapeado para o caminho plural em português sem acentos: /api/v1/boletos
+ * Mapeado para o caminho plural em português sem acentos: /boletos
+ *
+ * @author Eduardo Nascimento
+ * @apiNote Controller da API REST v1 responsável pelas operações de boletos da prefeitura.
  */
 @RestController
-@RequestMapping(path = "/api/v1/boletos", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(path = "/boletos")
 @RequiredArgsConstructor
 public class BoletosPrefeituraController {
 
@@ -41,7 +44,9 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 201 Created e o DTO do boleto criado
      * @author eduardo
      */
-    @PostMapping
+    @PostMapping(path = "/save",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BoletosPrefeituraResponseDto> salvar(@Valid @RequestBody BoletosPrefeituraRequestDto dto) {
         BoletosPrefeitura entity = dto.paraEntidade();
         BoletosPrefeitura salvo = boletoService.salvar(entity);
@@ -56,7 +61,7 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 200 OK e a lista de DTOs dos boletos
      * @author eduardo
      */
-    @GetMapping
+    @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<BoletosPrefeituraResponseDto>> listarAtivos() {
         List<BoletosPrefeitura> ativos = boletoService.listarAtivos();
         List<BoletosPrefeituraResponseDto> response = ativos.stream()
@@ -74,8 +79,8 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 200 OK ou 404 Not Found se não encontrado ou inativo
      * @author eduardo
      */
-    @GetMapping("/{id}")
-    public ResponseEntity<BoletosPrefeituraResponseDto> buscarPorId(@PathVariable Long id) {
+    @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<BoletosPrefeituraResponseDto> buscarPorId(@PathVariable("id") Long id) {
         try {
             BoletosPrefeitura entity = boletoService.buscarPorId(id);
             if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
@@ -92,20 +97,24 @@ public class BoletosPrefeituraController {
 
     /**
      * Responsabilidade: Atualizar integralmente os dados de vencimento e valor de um boleto.
-     * Status HTTP: Retorna 200 OK com o DTO atualizado; retorna 404 Not Found se não encontrado.
+     * Status HTTP: Retorna 204 No Content; retorna 404 Not Found se não encontrado.
      *
      * @apiNote Atualiza os dados de um boleto existente.
-     * @param id identificador do boleto
      * @param dto novos dados do boleto
-     * @return ResponseEntity com status 200 OK e o DTO atualizado, ou 404 Not Found
+     * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
-    @PutMapping("/{id}")
-    public ResponseEntity<BoletosPrefeituraResponseDto> atualizar(@PathVariable Long id, @Valid @RequestBody BoletosPrefeituraRequestDto dto) {
+    @PutMapping(path = "/update",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody BoletosPrefeituraRequestDto dto) {
+        if (dto.id() == null) {
+            throw new IllegalArgumentException("O ID do boleto é obrigatório para atualização.");
+        }
         try {
             BoletosPrefeitura entity = dto.paraEntidade();
-            BoletosPrefeitura atualizado = boletoService.atualizar(id, entity);
-            return ResponseEntity.ok(BoletosPrefeituraResponseDto.deEntidade(atualizado));
+            boletoService.atualizar(dto.id(), entity);
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (IllegalArgumentException e) {
             if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
                 throw e;
@@ -123,8 +132,8 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> inativar(@PathVariable Long id) {
+    @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         try {
             boletoService.inativar(id);
             return ResponseEntity.noContent().build();
@@ -146,7 +155,7 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 200 OK e o DTO atualizado, ou 404 Not Found
      * @author eduardo
      */
-    @PatchMapping("/{id}/status")
+    @PatchMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BoletosPrefeituraResponseDto> atualizarStatus(@PathVariable Long id, @Valid @RequestBody BoletoStatusRequestDto dto) {
         try {
             BoletosPrefeitura atualizado = boletoService.atualizarStatus(id, dto.status());

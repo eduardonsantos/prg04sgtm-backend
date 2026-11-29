@@ -12,6 +12,8 @@ import jakarta.validation.constraints.Size;
  * DTO record de requisição para cadastro e atualização de Contribuinte.
  */
 public record ContribuinteRequestDto(
+    Long id,
+
     @NotBlank(message = "O nome do contribuinte é obrigatório")
     @Size(min = 3, max = 150, message = "O nome deve ter entre 3 e 150 caracteres")
     String nome,

@@ -2,13 +2,17 @@ package br.com.ifba.usuario.dto;
 
 import br.com.ifba.usuario.entity.Usuario;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
  * DTO record de requisição para cadastro e atualização de Usuário.
+ * O campo {@code id} é opcional no POST (ignorado) e obrigatório no PUT /update.
  */
 public record UsuarioRequestDto(
+    Long id,
+
     @NotBlank(message = "O nome do usuário é obrigatório")
     @Size(min = 3, max = 100, message = "O nome deve ter entre 3 e 100 caracteres")
     String nome,

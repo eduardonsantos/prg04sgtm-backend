@@ -1,0 +1,1548 @@
+{
+  "info": {
+    "_postman_id": "8bd8ce21-4c87-4a0f-a0cb-9ac95d339cb1",
+    "name": "SGTM - Sistema de Gerenciamento de Tributos Municipais",
+    "description": "Requisições REST do SGTM. Execute os POSTs na ordem das pastas para criar os registros relacionados. Os IDs e dados únicos são gerados e atualizados automaticamente para garantir idempotência.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "usuarioId",
+      "value": ""
+    },
+    {
+      "key": "usuarioLogin",
+      "value": "fiscal.teste"
+    },
+    {
+      "key": "contribuinteId",
+      "value": ""
+    },
+    {
+      "key": "contribuinteCpfCnpj",
+      "value": "52998224725"
+    },
+    {
+      "key": "contribuinteEmail",
+      "value": "maria.silva@example.com"
+    },
+    {
+      "key": "imovelId",
+      "value": ""
+    },
+    {
+      "key": "imovelInscricao",
+      "value": "0000000001"
+    },
+    {
+      "key": "impostoId",
+      "value": ""
+    },
+    {
+      "key": "lancamentoId",
+      "value": ""
+    },
+    {
+      "key": "boletoId",
+      "value": ""
+    },
+    {
+      "key": "pagamentoId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Usuários",
+      "item": [
+        {
+          "name": "POST - Criar usuário",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('usuarioId', '');",
+                  "pm.collectionVariables.set('contribuinteId', '');",
+                  "pm.collectionVariables.set('imovelId', '');",
+                  "pm.collectionVariables.set('impostoId', '');",
+                  "pm.collectionVariables.set('lancamentoId', '');",
+                  "pm.collectionVariables.set('boletoId', '');",
+                  "pm.collectionVariables.set('pagamentoId', '');",
+                  "const runSuffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);",
+                  "pm.collectionVariables.set('runSuffix', runSuffix);",
+                  "pm.collectionVariables.set('usuarioLogin', 'fiscal.' + runSuffix);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const resposta = pm.response.json();",
+                  "pm.test('Payload de usuário válido e sem senha', function () {",
+                  "  pm.expect(resposta).to.have.property('id');",
+                  "  pm.expect(resposta.login).to.eql(pm.collectionVariables.get('usuarioLogin'));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "  pm.expect(resposta).to.not.have.property('senha');",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  if (resposta.id !== undefined) pm.collectionVariables.set('usuarioId', resposta.id);",
+                  "  if (resposta.login !== undefined) pm.collectionVariables.set('usuarioLogin', resposta.login);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Fiscal de Tributos\",\n  \"login\": \"{{usuarioLogin}}\",\n  \"senha\": \"Fiscal123\",\n  \"nivelAcesso\": \"FISCAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/usuarios/save"
+          }
+        },
+        {
+          "name": "GET - Listar usuários",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna lista JSON não vazia', function () {",
+                  "  const lista = pm.response.json();",
+                  "  pm.expect(lista).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(lista[0]).to.have.property('id');",
+                  "  pm.expect(lista[0]).to.not.have.property('senha');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/usuarios/findall"
+          }
+        },
+        {
+          "name": "GET - Buscar usuário por ID",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('usuarioId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked GET - Buscar usuario por ID: usuarioId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Payload de usuário por ID válido', function () {",
+                  "  const resposta = pm.response.json();",
+                  "  pm.expect(resposta.id).to.eql(Number(pm.collectionVariables.get('usuarioId')));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "  pm.expect(resposta).to.not.have.property('senha');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/usuarios/{{usuarioId}}"
+          }
+        },
+        {
+          "name": "PUT - Atualizar usuário",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('usuarioId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked PUT - Atualizar usuario: usuarioId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{usuarioId}},\n  \"nome\": \"Fiscal de Tributos Atualizado\",\n  \"login\": \"{{usuarioLogin}}\",\n  \"senha\": \"Fiscal123\",\n  \"nivelAcesso\": \"FISCAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/usuarios/update"
+          }
+        },
+        {
+          "name": "POST - Login",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('usuarioId')) { console.error('Cannot test login without a user created in this run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Payload de login válido e sem senha', function () {",
+                  "  const resposta = pm.response.json();",
+                  "  pm.expect(resposta.login).to.eql(pm.collectionVariables.get('usuarioLogin'));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "  pm.expect(resposta).to.not.have.property('senha');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{usuarioLogin}}\",\n  \"senha\": \"Fiscal123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/usuarios/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contribuintes",
+      "item": [
+        {
+          "name": "POST - Criar contribuinte",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runSuffix = pm.collectionVariables.get('runSuffix');",
+                  "if (!runSuffix) { console.error('Collection run was not initialized.'); pm.execution.skipRequest(); }",
+                  "let cpf = String(Math.floor(100000000 + Math.random() * 900000000));",
+                  "const firstDigit = (digits) => { let sum = 0; for (let i = 0; i < digits.length; i++) sum += Number(digits[i]) * (digits.length + 1 - i); const rest = sum % 11; return rest < 2 ? 0 : 11 - rest; };",
+                  "cpf += firstDigit(cpf);",
+                  "cpf += firstDigit(cpf);",
+                  "pm.collectionVariables.set('contribuinteCpfCnpj', cpf);",
+                  "pm.collectionVariables.set('contribuinteEmail', 'maria.' + runSuffix + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const resposta = pm.response.json();",
+                  "pm.test('Payload de contribuinte válido', function () {",
+                  "  pm.expect(resposta).to.have.property('id');",
+                  "  pm.expect(resposta.cpfCnpj).to.eql(pm.collectionVariables.get('contribuinteCpfCnpj'));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "  pm.expect(resposta.endereco).to.be.an('object');",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  if (resposta.id !== undefined) pm.collectionVariables.set('contribuinteId', resposta.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Maria da Silva\",\n  \"cpfCnpj\": \"{{contribuinteCpfCnpj}}\",\n  \"telefone\": \"71999998888\",\n  \"email\": \"{{contribuinteEmail}}\",\n  \"endereco\": {\n    \"logradouro\": \"Rua das Flores\",\n    \"numero\": \"100\",\n    \"complemento\": \"Apto 2\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Salvador\",\n    \"estado\": \"BA\",\n    \"cep\": \"40000000\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/contribuintes/save"
+          }
+        },
+        {
+          "name": "GET - Listar contribuintes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna lista JSON de contribuintes', function () {",
+                  "  const lista = pm.response.json();",
+                  "  pm.expect(lista).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(lista[0]).to.have.property('cpfCnpj');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/contribuintes/findall"
+          }
+        },
+        {
+          "name": "GET - Buscar contribuinte por ID",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('contribuinteId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked GET - Buscar contribuinte por ID: contribuinteId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Payload de contribuinte por ID válido', function () {",
+                  "  const resposta = pm.response.json();",
+                  "  pm.expect(resposta.id).to.eql(Number(pm.collectionVariables.get('contribuinteId')));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/contribuintes/{{contribuinteId}}"
+          }
+        },
+        {
+          "name": "PUT - Atualizar contribuinte",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('contribuinteId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked PUT - Atualizar contribuinte: contribuinteId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{contribuinteId}},\n  \"nome\": \"Maria da Silva Atualizada\",\n  \"cpfCnpj\": \"{{contribuinteCpfCnpj}}\",\n  \"telefone\": \"71999998888\",\n  \"email\": \"{{contribuinteEmail}}\",\n  \"endereco\": {\n    \"logradouro\": \"Rua das Flores\",\n    \"numero\": \"100\",\n    \"complemento\": \"Apto 2\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Salvador\",\n    \"estado\": \"BA\",\n    \"cep\": \"40000000\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/contribuintes/update"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Imóveis",
+      "item": [
+        {
+          "name": "POST - Criar imóvel",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('contribuinteId')) { console.error('Cannot create property without a contributor created in this run.'); pm.execution.skipRequest(); }",
+                  "pm.collectionVariables.set('imovelInscricao', String(Date.now()) + String(Math.floor(Math.random() * 1000000)).padStart(6, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const resposta = pm.response.json();",
+                  "pm.test('Payload de imóvel válido', function () {",
+                  "  pm.expect(resposta).to.have.property('id');",
+                  "  pm.expect(resposta.inscricaoImobiliaria).to.eql(pm.collectionVariables.get('imovelInscricao'));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "  pm.expect(resposta.contribuinteId).to.eql(Number(pm.collectionVariables.get('contribuinteId')));",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  if (resposta.id !== undefined) pm.collectionVariables.set('imovelId', resposta.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inscricaoImobiliaria\": \"{{imovelInscricao}}\",\n  \"areaTerreno\": 250.0,\n  \"areaConstruida\": 120.0,\n  \"valorVenal\": 350000.0,\n  \"contribuinteId\": {{contribuinteId}},\n  \"endereco\": {\n    \"logradouro\": \"Avenida Municipal\",\n    \"numero\": \"200\",\n    \"complemento\": null,\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Salvador\",\n    \"estado\": \"BA\",\n    \"cep\": \"40000001\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/imoveis/save"
+          }
+        },
+        {
+          "name": "GET - Listar imóveis",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna lista JSON de imóveis', function () {",
+                  "  const lista = pm.response.json();",
+                  "  pm.expect(lista).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(lista[0]).to.have.property('inscricaoImobiliaria');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/imoveis/findall"
+          }
+        },
+        {
+          "name": "GET - Buscar imóvel por ID",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('imovelId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked GET - Buscar imovel por ID: imovelId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Payload de imóvel por ID válido', function () {",
+                  "  const resposta = pm.response.json();",
+                  "  pm.expect(resposta.id).to.eql(Number(pm.collectionVariables.get('imovelId')));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/imoveis/{{imovelId}}"
+          }
+        },
+        {
+          "name": "PUT - Atualizar imóvel",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('imovelId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked PUT - Atualizar imovel: imovelId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{imovelId}},\n  \"inscricaoImobiliaria\": \"{{imovelInscricao}}\",\n  \"areaTerreno\": 250.0,\n  \"areaConstruida\": 120.0,\n  \"valorVenal\": 350000.0,\n  \"contribuinteId\": {{contribuinteId}},\n  \"endereco\": {\n    \"logradouro\": \"Avenida Municipal\",\n    \"numero\": \"200\",\n    \"complemento\": null,\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Salvador\",\n    \"estado\": \"BA\",\n    \"cep\": \"40000001\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/imoveis/update"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Impostos",
+      "item": [
+        {
+          "name": "POST - Criar imposto IPTU",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runSuffix = pm.collectionVariables.get('runSuffix');",
+                  "if (!runSuffix) { console.error('Collection run was not initialized.'); pm.execution.skipRequest(); }",
+                  "pm.collectionVariables.set('impostoDescricao', 'IPTU TESTE ' + runSuffix);",
+                  "pm.collectionVariables.set('anoExercicio', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const resposta = pm.response.json();",
+                  "pm.test('Payload de imposto válido', function () {",
+                  "  pm.expect(resposta).to.have.property('id');",
+                  "  pm.expect(resposta.descricao).to.eql(pm.collectionVariables.get('impostoDescricao'));",
+                  "  pm.expect(resposta.anoExercicio).to.eql(Number(pm.collectionVariables.get('anoExercicio')));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  if (resposta.id !== undefined) pm.collectionVariables.set('impostoId', resposta.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"{{impostoDescricao}}\",\n  \"anoExercicio\": {{anoExercicio}},\n  \"aliquotaTerreno\": 3.0,\n  \"aliquotaConstrucao\": 1.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/impostos/save"
+          }
+        },
+        {
+          "name": "GET - Listar impostos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna lista JSON de impostos', function () {",
+                  "  const lista = pm.response.json();",
+                  "  pm.expect(lista).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(lista[0]).to.have.property('descricao');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/impostos/findall"
+          }
+        },
+        {
+          "name": "GET - Buscar imposto por ID",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('impostoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked GET - Buscar imposto por ID: impostoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Payload de imposto por ID válido', function () {",
+                  "  const resposta = pm.response.json();",
+                  "  pm.expect(resposta.id).to.eql(Number(pm.collectionVariables.get('impostoId')));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/impostos/{{impostoId}}"
+          }
+        },
+        {
+          "name": "PUT - Atualizar imposto IPTU",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('impostoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked PUT - Atualizar imposto IPTU: impostoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{impostoId}},\n  \"descricao\": \"{{impostoDescricao}}\",\n  \"anoExercicio\": {{anoExercicio}},\n  \"aliquotaTerreno\": 3.0,\n  \"aliquotaConstrucao\": 1.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/impostos/update"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lançamentos",
+      "item": [
+        {
+          "name": "POST - Criar lançamento de imposto",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('imovelId') || !pm.collectionVariables.get('impostoId')) { console.error('Cannot create tax assessment without property and tax created in this run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const resposta = pm.response.json();",
+                  "pm.test('Payload de lançamento válido', function () {",
+                  "  pm.expect(resposta).to.have.property('id');",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "  pm.expect(resposta.quantidadeBoletos).to.eql(12);",
+                  "  pm.expect(resposta.valorTotalCalculado).to.be.above(0);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  if (resposta.id !== undefined) pm.collectionVariables.set('lancamentoId', resposta.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"imovelId\": {{imovelId}},\n  \"impostoId\": {{impostoId}},\n  \"quantidadeParcelas\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/lancamentos/save"
+          }
+        },
+        {
+          "name": "GET - Listar lançamentos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna lista JSON de lançamentos', function () {",
+                  "  const lista = pm.response.json();",
+                  "  pm.expect(lista).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(lista[0]).to.have.property('valorTotalCalculado');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/lancamentos/findall"
+          }
+        },
+        {
+          "name": "GET - Buscar lançamento por ID",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('lancamentoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked GET - Buscar lancamento por ID: lancamentoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Payload de lançamento por ID válido', function () {",
+                  "  const resposta = pm.response.json();",
+                  "  pm.expect(resposta.id).to.eql(Number(pm.collectionVariables.get('lancamentoId')));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/lancamentos/{{lancamentoId}}"
+          }
+        },
+        {
+          "name": "PUT - Atualizar lançamento",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('lancamentoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked PUT - Atualizar lancamento: lancamentoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{lancamentoId}},\n  \"imovelId\": {{imovelId}},\n  \"impostoId\": {{impostoId}},\n  \"quantidadeParcelas\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/lancamentos/update"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Boletos",
+      "item": [
+        {
+          "name": "POST - Criar boleto",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('lancamentoId')) { console.error('Cannot create bill without a tax assessment created in this run.'); pm.execution.skipRequest(); }",
+                  "const due = new Date(); due.setFullYear(due.getFullYear() + 2);",
+                  "pm.collectionVariables.set('dataVencimento', due.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const resposta = pm.response.json();",
+                  "pm.test('Payload de boleto válido', function () {",
+                  "  pm.expect(resposta).to.have.property('id');",
+                  "  pm.expect(resposta.numeroCodigoBarras).to.be.a('string').with.lengthOf(44);",
+                  "  pm.expect(resposta.status).to.eql('PENDENTE');",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  if (resposta.id !== undefined) pm.collectionVariables.set('boletoId', resposta.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroCodigoBarras\": null,\n  \"valorBoleto\": 3500.0,\n  \"dataVencimento\": \"{{dataVencimento}}\",\n  \"status\": \"PENDENTE\",\n  \"lancamentoId\": {{lancamentoId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/boletos/save"
+          }
+        },
+        {
+          "name": "GET - Listar boletos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna lista JSON de boletos', function () {",
+                  "  const lista = pm.response.json();",
+                  "  pm.expect(lista).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(lista[0]).to.have.property('numeroCodigoBarras');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/boletos/findall"
+          }
+        },
+        {
+          "name": "GET - Buscar boleto por ID",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('boletoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked GET - Buscar boleto por ID: boletoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Payload de boleto por ID válido', function () {",
+                  "  const resposta = pm.response.json();",
+                  "  pm.expect(resposta.id).to.eql(Number(pm.collectionVariables.get('boletoId')));",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/boletos/{{boletoId}}"
+          }
+        },
+        {
+          "name": "PUT - Atualizar boleto",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('boletoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked PUT - Atualizar boleto: boletoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{boletoId}},\n  \"numeroCodigoBarras\": null,\n  \"valorBoleto\": 3500.0,\n  \"dataVencimento\": \"{{dataVencimento}}\",\n  \"status\": \"PENDENTE\",\n  \"lancamentoId\": {{lancamentoId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/boletos/update"
+          }
+        },
+        {
+          "name": "PATCH - Atualizar status do boleto",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('boletoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked PATCH - Atualizar status do boleto: boletoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Status do boleto atualizado no payload', function () {",
+                  "  const resposta = pm.response.json();",
+                  "  pm.expect(resposta.id).to.eql(Number(pm.collectionVariables.get('boletoId')));",
+                  "  pm.expect(resposta.status).to.eql('PENDENTE');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PENDENTE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/boletos/{{boletoId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pagamentos",
+      "item": [
+        {
+          "name": "POST - Registrar pagamento",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('boletoId') || !pm.collectionVariables.get('usuarioId')) { console.error('Cannot register payment without bill and operator created in this run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const resposta = pm.response.json();",
+                  "pm.test('Payload de pagamento válido', function () {",
+                  "  pm.expect(resposta).to.have.property('id');",
+                  "  pm.expect(resposta.status).to.eql('APROVADO');",
+                  "  pm.expect(resposta.ativo).to.eql(true);",
+                  "  pm.expect(resposta.boletoId).to.eql(Number(pm.collectionVariables.get('boletoId')));",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  if (resposta.id !== undefined) pm.collectionVariables.set('pagamentoId', resposta.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"boletoId\": {{boletoId}},\n  \"usuarioId\": {{usuarioId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/pagamentos/save"
+          }
+        },
+        {
+          "name": "GET - Listar pagamentos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna lista JSON de pagamentos', function () {",
+                  "  const lista = pm.response.json();",
+                  "  pm.expect(lista).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(lista[0]).to.have.property('valorPago');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/pagamentos/findall"
+          }
+        },
+        {
+          "name": "GET - Buscar pagamento por ID",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('pagamentoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked GET - Buscar pagamento por ID: pagamentoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Payload de pagamento por ID válido', function () {",
+                  "  const resposta = pm.response.json();",
+                  "  pm.expect(resposta.id).to.eql(Number(pm.collectionVariables.get('pagamentoId')));",
+                  "  pm.expect(resposta.status).to.eql('APROVADO');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/pagamentos/{{pagamentoId}}"
+          }
+        },
+        {
+          "name": "PUT - Atualizar pagamento",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('pagamentoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked PUT - Atualizar pagamento: pagamentoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{pagamentoId}},\n  \"boletoId\": {{boletoId}},\n  \"usuarioId\": {{usuarioId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/pagamentos/update"
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETEs - Exclusão lógica e estorno (executar por último)",
+      "item": [
+        {
+          "name": "DELETE - Estornar pagamento",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('pagamentoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked DELETE - Estornar pagamento: pagamentoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/pagamentos/delete/{{pagamentoId}}"
+          }
+        },
+        {
+          "name": "DELETE - Inativar boleto",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('boletoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked DELETE - Inativar boleto: boletoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/boletos/delete/{{boletoId}}"
+          }
+        },
+        {
+          "name": "DELETE - Inativar lançamento",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('lancamentoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked DELETE - Inativar lancamento: lancamentoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/lancamentos/delete/{{lancamentoId}}"
+          }
+        },
+        {
+          "name": "DELETE - Inativar imposto",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('impostoId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked DELETE - Inativar imposto: impostoId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/impostos/delete/{{impostoId}}"
+          }
+        },
+        {
+          "name": "DELETE - Inativar imóvel",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('imovelId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked DELETE - Inativar imovel: imovelId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/imoveis/delete/{{imovelId}}"
+          }
+        },
+        {
+          "name": "DELETE - Inativar contribuinte",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('contribuinteId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked DELETE - Inativar contribuinte: contribuinteId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/contribuintes/delete/{{contribuinteId}}"
+          }
+        },
+        {
+          "name": "DELETE - Inativar usuário",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('usuarioId');",
+                  "if (!id || !/^\\d+$/.test(String(id))) { console.error('Blocked DELETE - Inativar usuario: usuarioId was not created in this collection run.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204 No Content', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/usuarios/delete/{{usuarioId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

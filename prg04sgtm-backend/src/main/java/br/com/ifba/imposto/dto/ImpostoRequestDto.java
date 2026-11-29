@@ -11,6 +11,8 @@ import jakarta.validation.constraints.PositiveOrZero;
  * DTO record de requisição para cadastro e atualização de Imposto.
  */
 public record ImpostoRequestDto(
+    Long id,
+
     @NotBlank(message = "A descrição do imposto é obrigatória")
     String descricao,
 

@@ -1,4 +1,5 @@
 package br.com.ifba.pagamento.entity;
+
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.infrastructure.entity.PersistenceEntity;
 import br.com.ifba.usuario.entity.Usuario;
@@ -6,25 +7,26 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import java.io.Serializable;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 /**
+ * Entidade que representa um Pagamento de boleto da prefeitura.
  *
  * @author eduar
  */
 @Entity
 @Table(name = "tb_pagamento")
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class Pagamento extends PersistenceEntity {
+@EqualsAndHashCode(callSuper = false)
+public class Pagamento extends PersistenceEntity implements Serializable {
 
     @Column(nullable = false)
     private LocalDate dataPagamento;

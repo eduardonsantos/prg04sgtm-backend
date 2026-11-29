@@ -21,10 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Controller REST para o gerenciamento de Imóveis.
- * Mapeado para o caminho plural em português sem acentos: /api/v1/imoveis
+ * Mapeado para o caminho plural em português sem acentos: /imoveis
+ *
+ * @author Eduardo Nascimento
+ * @apiNote Controller da API REST v1 responsável pelas operações de imóveis.
  */
 @RestController
-@RequestMapping(path = "/api/v1/imoveis", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(path = "/imoveis")
 @RequiredArgsConstructor
 public class ImovelController {
 
@@ -39,7 +42,9 @@ public class ImovelController {
      * @return ResponseEntity com status 201 Created e o DTO do imóvel criado
      * @author eduardo
      */
-    @PostMapping
+    @PostMapping(path = "/save",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ImovelResponseDto> salvar(@Valid @RequestBody ImovelRequestDto dto) {
         Imovel entity = dto.paraEntidade();
         Imovel salvo = imovelService.salvar(entity);
@@ -54,7 +59,7 @@ public class ImovelController {
      * @return ResponseEntity com status 200 OK e a lista de DTOs dos imóveis ativos
      * @author eduardo
      */
-    @GetMapping
+    @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<ImovelResponseDto>> listarAtivos() {
         List<Imovel> ativos = imovelService.listarAtivos();
         List<ImovelResponseDto> response = ativos.stream()
@@ -72,8 +77,8 @@ public class ImovelController {
      * @return ResponseEntity com status 200 OK ou 404 Not Found se inexistente ou inativo
      * @author eduardo
      */
-    @GetMapping("/{id}")
-    public ResponseEntity<ImovelResponseDto> buscarPorId(@PathVariable Long id) {
+    @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ImovelResponseDto> buscarPorId(@PathVariable("id") Long id) {
         try {
             Imovel entity = imovelService.buscarPorId(id);
             if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
@@ -90,20 +95,24 @@ public class ImovelController {
 
     /**
      * Responsabilidade: Atualizar os dados de metragem, valor venal e endereço de um imóvel.
-     * Status HTTP: Retorna 200 OK com o DTO atualizado; retorna 404 Not Found se não encontrado.
+     * Status HTTP: Retorna 204 No Content; retorna 404 Not Found se não encontrado.
      *
      * @apiNote Atualiza os dados de um imóvel existente.
-     * @param id identificador do imóvel a ser atualizado
      * @param dto novos dados do imóvel
-     * @return ResponseEntity com status 200 OK e o DTO atualizado, ou 404 Not Found
+     * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
-    @PutMapping("/{id}")
-    public ResponseEntity<ImovelResponseDto> atualizar(@PathVariable Long id, @Valid @RequestBody ImovelRequestDto dto) {
+    @PutMapping(path = "/update",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody ImovelRequestDto dto) {
+        if (dto.id() == null) {
+            throw new IllegalArgumentException("O ID do imóvel é obrigatório para atualização.");
+        }
         try {
             Imovel entity = dto.paraEntidade();
-            Imovel atualizado = imovelService.atualizar(id, entity);
-            return ResponseEntity.ok(ImovelResponseDto.deEntidade(atualizado));
+            imovelService.atualizar(dto.id(), entity);
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (IllegalArgumentException e) {
             if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
                 throw e;
@@ -121,8 +130,8 @@ public class ImovelController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> inativar(@PathVariable Long id) {
+    @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         try {
             imovelService.inativar(id);
             return ResponseEntity.noContent().build();
