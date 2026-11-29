@@ -24,7 +24,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponseDto> handleIllegalArgument(IllegalArgumentException ex) {
         String mensagem = ex.getMessage();
-        if (mensagem != null && mensagem.toLowerCase().contains("não encontrado")) {
+        if (mensagem != null
+                && mensagem.toLowerCase().contains("não encontrado")
+                && !mensagem.equals("Erro: Usuário não encontrado.")) {
             ErrorResponseDto error = new ErrorResponseDto(
                 HttpStatus.NOT_FOUND.value(),
                 HttpStatus.NOT_FOUND.getReasonPhrase(),

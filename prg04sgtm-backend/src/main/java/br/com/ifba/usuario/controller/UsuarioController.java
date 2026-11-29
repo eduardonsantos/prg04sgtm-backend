@@ -143,11 +143,7 @@ public class UsuarioController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<UsuarioResponseDto> login(@Valid @RequestBody LoginRequestDto dto) {
-        try {
-            Usuario autenticado = usuarioService.autenticar(dto.login(), dto.senha());
-            return ResponseEntity.status(HttpStatus.OK).body(UsuarioResponseDto.deEntidade(autenticado));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
+        Usuario autenticado = usuarioService.autenticar(dto.login(), dto.senha());
+        return ResponseEntity.status(HttpStatus.OK).body(UsuarioResponseDto.deEntidade(autenticado));
     }
 }
