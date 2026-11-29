@@ -1,3 +1,9 @@
+# ATENÇÃO: este arquivo executa requisições REAIS contra o banco configurado.
+# Os exemplos abaixo usam ID=1 apenas como ilustração: PUT e DELETE com esse ID
+# alteram/inativam o registro 1 se ele existir.
+# Para testes seguros com IDs dinâmicos, use a coleção:
+# src/test/resources/postman/sgtm-postman-collection.json
+
 ### POST - Criar usuário
 POST http://localhost:8080/usuarios/save
 Content-Type: application/json
