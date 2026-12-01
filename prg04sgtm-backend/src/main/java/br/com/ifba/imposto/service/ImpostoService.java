@@ -4,6 +4,8 @@
  */
 package br.com.ifba.imposto.service;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+
 import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.entity.ImpostoIPTU;
 import br.com.ifba.imposto.repository.ImpostoRepository;
@@ -46,7 +48,7 @@ public class ImpostoService implements ImpostoIService {
         if (impostoExistente instanceof ImpostoIPTU && dadosNovos instanceof ImpostoIPTU) {
             ImpostoIPTU iptuExistente = (ImpostoIPTU) impostoExistente;
             ImpostoIPTU iptuNovo = (ImpostoIPTU) dadosNovos;
-            
+
             iptuExistente.setAliquotaTerreno(iptuNovo.getAliquotaTerreno());
             iptuExistente.setAliquotaConstrucao(iptuNovo.getAliquotaConstrucao());
         }
@@ -58,7 +60,7 @@ public class ImpostoService implements ImpostoIService {
     @Override
     public Imposto buscarPorId(Long id) {
         return impostoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Imposto não encontrado."));
+                .orElseThrow(() -> new BusinessException("Imposto não encontrado."));
     }
 
     @Override
@@ -77,23 +79,23 @@ public class ImpostoService implements ImpostoIService {
     // Validação centralizada
     private void validarImposto(Imposto imposto) {
         if (imposto == null) {
-            throw new IllegalArgumentException("Dados do imposto não fornecidos.");
+            throw new BusinessException("Dados do imposto não fornecidos.");
         }
         if (StringUtil.isNullOrEmpty(imposto.getDescricao())) {
-            throw new IllegalArgumentException("A descrição do imposto é obrigatória.");
+            throw new BusinessException("A descrição do imposto é obrigatória.");
         }
         if (imposto.getAnoExercicio() == null || imposto.getAnoExercicio() < 2000) {
-            throw new IllegalArgumentException("Informe um ano de exercício válido.");
+            throw new BusinessException("Informe um ano de exercício válido.");
         }
-        
+
         // Validação específica caso seja um IPTU
         if (imposto instanceof ImpostoIPTU ) {
             ImpostoIPTU iptu = (ImpostoIPTU) imposto;
             if (iptu.getAliquotaTerreno() == null || iptu.getAliquotaTerreno() < 0) {
-                throw new IllegalArgumentException("A alíquota do terreno é inválida.");
+                throw new BusinessException("A alíquota do terreno é inválida.");
             }
             if (iptu.getAliquotaConstrucao() == null || iptu.getAliquotaConstrucao() < 0) {
-                throw new IllegalArgumentException("A alíquota da construção é inválida.");
+                throw new BusinessException("A alíquota da construção é inválida.");
             }
         }
     }

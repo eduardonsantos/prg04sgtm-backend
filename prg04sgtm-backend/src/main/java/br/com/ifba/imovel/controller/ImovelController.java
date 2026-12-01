@@ -1,5 +1,7 @@
 package br.com.ifba.imovel.controller;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.imovel.dto.ImovelRequestDto;
 import br.com.ifba.imovel.dto.ImovelResponseDto;
 import br.com.ifba.imovel.entity.Imovel;
@@ -33,6 +35,8 @@ public class ImovelController {
 
     private final ImovelIService imovelService;
 
+    private final ObjectMapperUtil objectMapperUtil;
+
     /**
      * Responsabilidade: Cadastrar um novo imóvel associado a um contribuinte proprietário.
      * Status HTTP: Retorna 201 Created com o DTO do imóvel criado.
@@ -46,9 +50,9 @@ public class ImovelController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ImovelResponseDto> salvar(@Valid @RequestBody ImovelRequestDto dto) {
-        Imovel entity = dto.paraEntidade();
+        Imovel entity = objectMapperUtil.map(dto, Imovel.class);
         Imovel salvo = imovelService.salvar(entity);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ImovelResponseDto.deEntidade(salvo));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ImovelResponseDto.class));
     }
 
     /**
@@ -62,9 +66,7 @@ public class ImovelController {
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<ImovelResponseDto>> listarAtivos() {
         List<Imovel> ativos = imovelService.listarAtivos();
-        List<ImovelResponseDto> response = ativos.stream()
-                .map(ImovelResponseDto::deEntidade)
-                .toList();
+        List<ImovelResponseDto> response = objectMapperUtil.mapAll(ativos, ImovelResponseDto.class);
         return ResponseEntity.ok(response);
     }
 
@@ -79,18 +81,11 @@ public class ImovelController {
      */
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ImovelResponseDto> buscarPorId(@PathVariable("id") Long id) {
-        try {
-            Imovel entity = imovelService.buscarPorId(id);
-            if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-            }
-            return ResponseEntity.ok(ImovelResponseDto.deEntidade(entity));
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        Imovel entity = imovelService.buscarPorId(id);
+        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
+            throw new BusinessException("Recurso nao encontrado.");
         }
+        return ResponseEntity.ok(objectMapperUtil.map(entity, ImovelResponseDto.class));
     }
 
     /**
@@ -107,18 +102,11 @@ public class ImovelController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> atualizar(@Valid @RequestBody ImovelRequestDto dto) {
         if (dto.id() == null) {
-            throw new IllegalArgumentException("O ID do imóvel é obrigatório para atualização.");
+            throw new BusinessException("O ID do imóvel é obrigatório para atualização.");
         }
-        try {
-            Imovel entity = dto.paraEntidade();
-            imovelService.atualizar(dto.id(), entity);
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        Imovel entity = objectMapperUtil.map(dto, Imovel.class);
+        imovelService.atualizar(dto.id(), entity);
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
     /**
@@ -132,14 +120,7 @@ public class ImovelController {
      */
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
-        try {
-            imovelService.inativar(id);
-            return ResponseEntity.noContent().build();
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        imovelService.inativar(id);
+        return ResponseEntity.noContent().build();
     }
 }

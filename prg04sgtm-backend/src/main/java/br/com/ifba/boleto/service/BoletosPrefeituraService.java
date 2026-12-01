@@ -1,5 +1,7 @@
 package br.com.ifba.boleto.service;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.boleto.repository.BoletosPrefeituraRepository;
 import java.util.List;
@@ -63,7 +65,7 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
     public BoletosPrefeitura buscarPorId(Long id) {
         log.info("Buscando BoletosPrefeitura ID: {}", id);
         return boletoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
                         "Boleto não encontrado no banco de dados."));
     }
 
@@ -98,7 +100,7 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
         BoletosPrefeitura boleto = buscarPorId(id);
 
         if ("PAGO".equals(boleto.getStatus()) && "PENDENTE".equals(novoStatus)) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Boleto já pago. Para revertê-lo utilize o estorno de pagamento.");
         }
 
@@ -113,13 +115,13 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
 
         if (id == null || id <= 0) {
             log.error("Tentativa de deletar com ID nulo ou inválido.");
-            throw new IllegalArgumentException("O ID do boleto é inválido.");
+            throw new BusinessException("O ID do boleto é inválido.");
         }
 
         BoletosPrefeitura boleto = buscarPorId(id);
 
         if ("PAGO".equals(boleto.getStatus())) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Não é possível excluir um boleto já pago. "
                     + "Utilize o estorno de pagamento.");
         }
@@ -134,7 +136,7 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
         if (!"PENDENTE".equals(status)
                 && !"PAGO".equals(status)
                 && !"VENCIDO".equals(status)) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Status inválido. Valores aceitos: PENDENTE, PAGO, VENCIDO.");
         }
     }

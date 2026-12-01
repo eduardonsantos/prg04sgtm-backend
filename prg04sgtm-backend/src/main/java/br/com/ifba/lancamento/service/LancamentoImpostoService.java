@@ -1,5 +1,7 @@
 package br.com.ifba.lancamento.service;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+
 import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.repository.ImpostoRepository;
 import br.com.ifba.imovel.entity.Imovel;
@@ -24,7 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class LancamentoImpostoService implements LancamentoImpostoIService {
 
     private final LancamentoImpostoRepository lancamentoRepository;
+
     private final ImovelRepository            imovelRepository;
+
     private final ImpostoRepository           impostoRepository;
 
     private static final Logger log = LoggerFactory.getLogger(LancamentoImpostoService.class);
@@ -42,14 +46,14 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
         Imposto imposto = findImpostoById(lancamento.getImposto().getId());
 
         if (!imovel.getAtivo()) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Não é possível lançar imposto sobre um imóvel inativo.");
         }
 
         int anoAtual = java.time.LocalDate.now().getYear();
         if (lancamentoRepository.existsByImovelIdAndImpostoIdAndAno(
                 imovel.getId(), imposto.getId(), anoAtual)) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Já existe um lançamento ativo para este imóvel com este imposto no ano "
                     + anoAtual + ".");
         }
@@ -89,7 +93,7 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
     public LancamentoImposto buscarPorId(Long id) {
         log.info("Buscando LancamentoImposto ID: {}", id);
         return lancamentoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
                         "Lançamento de imposto não encontrado no banco de dados."));
     }
 
@@ -114,7 +118,7 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
 
         if (id == null || id <= 0) {
             log.error("Tentativa de deletar com ID nulo ou inválido.");
-            throw new IllegalArgumentException("O ID do lançamento é inválido.");
+            throw new BusinessException("O ID do lançamento é inválido.");
         }
 
         LancamentoImposto lancamento = buscarPorId(id);
@@ -127,19 +131,19 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
 
     private Imovel findImovelById(Long id) {
         return imovelRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
                         "Imóvel de ID " + id + " não encontrado no banco de dados."));
     }
 
     private Imposto findImpostoById(Long id) {
         return impostoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
                         "Imposto de ID " + id + " não encontrado no banco de dados."));
     }
 
     private void validarParcelas(Integer parcelas) {
         if (parcelas == null || parcelas < 1 || parcelas > 12) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "O número de parcelas deve ser entre 1 e 12.");
         }
     }

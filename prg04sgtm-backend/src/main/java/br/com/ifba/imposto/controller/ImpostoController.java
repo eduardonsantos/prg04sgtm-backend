@@ -1,5 +1,7 @@
 package br.com.ifba.imposto.controller;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.imposto.dto.ImpostoRequestDto;
 import br.com.ifba.imposto.dto.ImpostoResponseDto;
 import br.com.ifba.imposto.entity.Imposto;
@@ -33,6 +35,8 @@ public class ImpostoController {
 
     private final ImpostoIService impostoService;
 
+    private final ObjectMapperUtil objectMapperUtil;
+
     /**
      * Responsabilidade: Cadastrar uma nova definição de imposto e suas alíquotas de cálculo.
      * Status HTTP: Retorna 201 Created com o DTO do imposto criado.
@@ -46,9 +50,9 @@ public class ImpostoController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ImpostoResponseDto> salvar(@Valid @RequestBody ImpostoRequestDto dto) {
-        Imposto entity = dto.paraEntidade();
+        Imposto entity = objectMapperUtil.map(dto, Imposto.class);
         Imposto salvo = impostoService.salvar(entity);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ImpostoResponseDto.deEntidade(salvo));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ImpostoResponseDto.class));
     }
 
     /**
@@ -62,9 +66,7 @@ public class ImpostoController {
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<ImpostoResponseDto>> listarAtivos() {
         List<Imposto> ativos = impostoService.listarAtivos();
-        List<ImpostoResponseDto> response = ativos.stream()
-                .map(ImpostoResponseDto::deEntidade)
-                .toList();
+        List<ImpostoResponseDto> response = objectMapperUtil.mapAll(ativos, ImpostoResponseDto.class);
         return ResponseEntity.ok(response);
     }
 
@@ -79,18 +81,11 @@ public class ImpostoController {
      */
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ImpostoResponseDto> buscarPorId(@PathVariable("id") Long id) {
-        try {
-            Imposto entity = impostoService.buscarPorId(id);
-            if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-            }
-            return ResponseEntity.ok(ImpostoResponseDto.deEntidade(entity));
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        Imposto entity = impostoService.buscarPorId(id);
+        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
+            throw new BusinessException("Recurso nao encontrado.");
         }
+        return ResponseEntity.ok(objectMapperUtil.map(entity, ImpostoResponseDto.class));
     }
 
     /**
@@ -107,18 +102,11 @@ public class ImpostoController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> atualizar(@Valid @RequestBody ImpostoRequestDto dto) {
         if (dto.id() == null) {
-            throw new IllegalArgumentException("O ID do imposto é obrigatório para atualização.");
+            throw new BusinessException("O ID do imposto é obrigatório para atualização.");
         }
-        try {
-            Imposto entity = dto.paraEntidade();
-            impostoService.atualizar(dto.id(), entity);
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        Imposto entity = objectMapperUtil.map(dto, Imposto.class);
+        impostoService.atualizar(dto.id(), entity);
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
     /**
@@ -132,14 +120,7 @@ public class ImpostoController {
      */
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
-        try {
-            impostoService.inativar(id);
-            return ResponseEntity.noContent().build();
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        impostoService.inativar(id);
+        return ResponseEntity.noContent().build();
     }
 }

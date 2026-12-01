@@ -1,5 +1,7 @@
 package br.com.ifba.usuario.controller;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.usuario.dto.LoginRequestDto;
 import br.com.ifba.usuario.dto.UsuarioRequestDto;
 import br.com.ifba.usuario.dto.UsuarioResponseDto;
@@ -33,6 +35,8 @@ public class UsuarioController {
 
     private final UsuarioIService usuarioService;
 
+    private final ObjectMapperUtil objectMapperUtil;
+
     /**
      * Responsabilidade: Cadastrar um novo usuário com nível de acesso (ADMIN, FISCAL ou ATENDENTE).
      *
@@ -45,9 +49,9 @@ public class UsuarioController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<UsuarioResponseDto> save(@Valid @RequestBody UsuarioRequestDto dto) {
-        Usuario entity = dto.paraEntidade();
+        Usuario entity = objectMapperUtil.map(dto, Usuario.class);
         Usuario salvo = usuarioService.salvar(entity);
-        return ResponseEntity.status(HttpStatus.CREATED).body(UsuarioResponseDto.deEntidade(salvo));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, UsuarioResponseDto.class));
     }
 
     /**
@@ -60,9 +64,7 @@ public class UsuarioController {
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<UsuarioResponseDto>> findAll() {
         List<Usuario> ativos = usuarioService.listarAtivos();
-        List<UsuarioResponseDto> response = ativos.stream()
-                .map(UsuarioResponseDto::deEntidade)
-                .toList();
+        List<UsuarioResponseDto> response = objectMapperUtil.mapAll(ativos, UsuarioResponseDto.class);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
@@ -78,9 +80,9 @@ public class UsuarioController {
     public ResponseEntity<UsuarioResponseDto> findById(@PathVariable("id") Long id) {
         Usuario entity = usuarioService.buscarPorId(id);
         if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+            throw new BusinessException("Recurso nao encontrado.");
         }
-        return ResponseEntity.status(HttpStatus.OK).body(UsuarioResponseDto.deEntidade(entity));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, UsuarioResponseDto.class));
     }
 
     /**
@@ -96,18 +98,11 @@ public class UsuarioController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> update(@Valid @RequestBody UsuarioRequestDto dto) {
         if (dto.id() == null) {
-            throw new IllegalArgumentException("O ID do usuário é obrigatório para atualização.");
+            throw new BusinessException("O ID do usuário é obrigatório para atualização.");
         }
-        try {
-            Usuario entity = dto.paraEntidade();
-            usuarioService.atualizar(dto.id(), entity);
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().toLowerCase().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        Usuario entity = objectMapperUtil.map(dto, Usuario.class);
+        usuarioService.atualizar(dto.id(), entity);
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
     /**
@@ -120,15 +115,8 @@ public class UsuarioController {
      */
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> delete(@PathVariable("id") Long id) {
-        try {
-            usuarioService.inativar(id);
-            return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().toLowerCase().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        usuarioService.inativar(id);
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
     /**
@@ -144,6 +132,6 @@ public class UsuarioController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<UsuarioResponseDto> login(@Valid @RequestBody LoginRequestDto dto) {
         Usuario autenticado = usuarioService.autenticar(dto.login(), dto.senha());
-        return ResponseEntity.status(HttpStatus.OK).body(UsuarioResponseDto.deEntidade(autenticado));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(autenticado, UsuarioResponseDto.class));
     }
 }

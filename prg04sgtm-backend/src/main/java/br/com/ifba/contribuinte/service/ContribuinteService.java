@@ -1,5 +1,7 @@
 package br.com.ifba.contribuinte.service;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+
 import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.endereco.entity.Endereco;
 import br.com.ifba.contribuinte.repository.ContribuinteRepository;
@@ -35,7 +37,7 @@ public class ContribuinteService implements ContribuinteIService {
 
         Optional<Contribuinte> duplicado = contribuinteRepository.findByCpfCnpj(contribuinte.getCpfCnpj());
         if (duplicado.isPresent()) {
-            throw new IllegalArgumentException("Este CPF/CNPJ já está cadastrado no sistema.");
+            throw new BusinessException("Este CPF/CNPJ já está cadastrado no sistema.");
         }
 
         // CascadeType.ALL garante que o Endereco será persistido junto com o Contribuinte
@@ -54,7 +56,7 @@ public class ContribuinteService implements ContribuinteIService {
         // Verifica unicidade do CPF/CNPJ novo (ignora o próprio registro)
         Optional<Contribuinte> duplicado = contribuinteRepository.findByCpfCnpj(dadosNovos.getCpfCnpj());
         if (duplicado.isPresent() && !duplicado.get().getId().equals(id)) {
-            throw new IllegalArgumentException("Este CPF/CNPJ já está sendo utilizado por outro contribuinte.");
+            throw new BusinessException("Este CPF/CNPJ já está sendo utilizado por outro contribuinte.");
         }
 
         // Atualiza os campos simples do Contribuinte
@@ -73,6 +75,7 @@ public class ContribuinteService implements ContribuinteIService {
             // Caminho normal: atualiza campo a campo no objeto já gerenciado
             enderecoGerenciado.setLogradouro(enderecoNovo.getLogradouro());
             enderecoGerenciado.setNumero(enderecoNovo.getNumero());
+            enderecoGerenciado.setComplemento(enderecoNovo.getComplemento());
             enderecoGerenciado.setBairro(enderecoNovo.getBairro());
             enderecoGerenciado.setCidade(enderecoNovo.getCidade());
             enderecoGerenciado.setEstado(enderecoNovo.getEstado());
@@ -93,7 +96,7 @@ public class ContribuinteService implements ContribuinteIService {
         log.info("Buscando Contribuinte de ID: {}.", id);
 
         return contribuinteRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Contribuinte não encontrado no banco de dados."));
+                .orElseThrow(() -> new BusinessException("Contribuinte não encontrado no banco de dados."));
     }
 
     // -------------------------------------------------------------------------
@@ -105,7 +108,7 @@ public class ContribuinteService implements ContribuinteIService {
 
         if (id == null || id <= 0) {
             log.error("Tentativa de deletar com ID nulo ou inválido.");
-            throw new IllegalArgumentException("O ID do contribuinte é inválido.");
+            throw new BusinessException("O ID do contribuinte é inválido.");
         }
 
         Contribuinte contribuinte = buscarPorId(id);
@@ -132,19 +135,19 @@ public class ContribuinteService implements ContribuinteIService {
 
         if (contribuinte == null) {
             log.error("Falha: objeto Contribuinte nulo.");
-            throw new IllegalArgumentException("Os dados do contribuinte não foram preenchidos.");
+            throw new BusinessException("Os dados do contribuinte não foram preenchidos.");
         }
 
         // Valida o Nome
         if (StringUtil.isNullOrEmpty(contribuinte.getNome())) {
-            throw new IllegalArgumentException("O nome do contribuinte é obrigatório e não pode estar vazio.");
+            throw new BusinessException("O nome do contribuinte é obrigatório e não pode estar vazio.");
         }
         contribuinte.setNome(contribuinte.getNome().trim());
         if (contribuinte.getNome().length() < 3 || contribuinte.getNome().length() > 150) {
-            throw new IllegalArgumentException("O nome deve ter entre 3 e 150 caracteres.");
+            throw new BusinessException("O nome deve ter entre 3 e 150 caracteres.");
         }
         if (!contribuinte.getNome().matches("^[\\p{L}0-9 '.,-]+$")) {
-            throw new IllegalArgumentException("O nome deve conter apenas letras, números e os caracteres: ' . , -");
+            throw new BusinessException("O nome deve conter apenas letras, números e os caracteres: ' . , -");
         }
 
         // Puxa o método de validar CPF e CNPJ
@@ -152,21 +155,21 @@ public class ContribuinteService implements ContribuinteIService {
 
         // Valida o telefone
         if (StringUtil.isNullOrEmpty(contribuinte.getTelefone())) {
-            throw new IllegalArgumentException("O telefone do contribuinte é obrigatório.");
+            throw new BusinessException("O telefone do contribuinte é obrigatório.");
         }
         String telDigitos = contribuinte.getTelefone().replaceAll("\\D", "");
         if (telDigitos.length() < 10 || telDigitos.length() > 11) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "O telefone deve ter 10 dígitos (fixo) ou 11 dígitos (celular), incluindo o DDD.");
         }
 
         // Valida o Email
         if (StringUtil.isNullOrEmpty(contribuinte.getEmail())) {
-            throw new IllegalArgumentException("O e-mail do contribuinte é obrigatório.");
+            throw new BusinessException("O e-mail do contribuinte é obrigatório.");
         }
         contribuinte.setEmail(contribuinte.getEmail().trim().toLowerCase());
         if (!contribuinte.getEmail().matches("^[\\w._%+\\-]+@[\\w.\\-]+\\.[a-z]{2,}$")) {
-            throw new IllegalArgumentException("Informe um endereço de e-mail válido (ex: nome@dominio.com).");
+            throw new BusinessException("Informe um endereço de e-mail válido (ex: nome@dominio.com).");
         }
 
         // Valida o Endereço (com outro método também)
@@ -177,38 +180,38 @@ public class ContribuinteService implements ContribuinteIService {
 
     private void validarCpfCnpj(Contribuinte contribuinte) {
         if (StringUtil.isNullOrEmpty(contribuinte.getCpfCnpj())) {
-            throw new IllegalArgumentException("O CPF ou CNPJ do contribuinte é obrigatório.");
+            throw new BusinessException("O CPF ou CNPJ do contribuinte é obrigatório.");
         }
         String apenasDigitos = contribuinte.getCpfCnpj().replaceAll("\\D", "");
         if (apenasDigitos.length() != 11 && apenasDigitos.length() != 14) {
             log.warn("Falha: CPF/CNPJ com {} dígitos.", apenasDigitos.length());
-            throw new IllegalArgumentException("CPF/CNPJ inválido: informe 11 dígitos para CPF ou 14 para CNPJ.");
+            throw new BusinessException("CPF/CNPJ inválido: informe 11 dígitos para CPF ou 14 para CNPJ.");
         }
         contribuinte.setCpfCnpj(apenasDigitos);
     }
 
     private void validarEndereco(Endereco endereco) {
         if (endereco == null) {
-            throw new IllegalArgumentException("Os dados de endereço são obrigatórios.");
+            throw new BusinessException("Os dados de endereço são obrigatórios.");
         }
         if (StringUtil.isNullOrEmpty(endereco.getLogradouro())) {
-            throw new IllegalArgumentException("O logradouro do endereço é obrigatório.");
+            throw new BusinessException("O logradouro do endereço é obrigatório.");
         }
         if (StringUtil.isNullOrEmpty(endereco.getNumero())) {
-            throw new IllegalArgumentException("O número do endereço é obrigatório.");
+            throw new BusinessException("O número do endereço é obrigatório.");
         }
         if (StringUtil.isNullOrEmpty(endereco.getBairro())) {
-            throw new IllegalArgumentException("O bairro do endereço é obrigatório.");
+            throw new BusinessException("O bairro do endereço é obrigatório.");
         }
         if (StringUtil.isNullOrEmpty(endereco.getCidade())) {
-            throw new IllegalArgumentException("A cidade do endereço é obrigatória.");
+            throw new BusinessException("A cidade do endereço é obrigatória.");
         }
         if (StringUtil.isNullOrEmpty(endereco.getEstado()) || endereco.getEstado().trim().length() != 2) {
-            throw new IllegalArgumentException("O estado deve ser informado com a sigla de 2 letras (ex: BA).");
+            throw new BusinessException("O estado deve ser informado com a sigla de 2 letras (ex: BA).");
         }
         String cepDigitos = endereco.getCep() == null ? "" : endereco.getCep().replaceAll("\\D", "");
         if (cepDigitos.length() != 8) {
-            throw new IllegalArgumentException("O CEP deve ter exatamente 8 dígitos.");
+            throw new BusinessException("O CEP deve ter exatamente 8 dígitos.");
         }
 
         // Normaliza

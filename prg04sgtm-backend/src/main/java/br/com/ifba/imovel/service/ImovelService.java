@@ -1,5 +1,7 @@
 package br.com.ifba.imovel.service;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+
 import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.endereco.entity.Endereco;
 import br.com.ifba.contribuinte.repository.ContribuinteRepository;
@@ -24,11 +26,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class ImovelService implements ImovelIService {
 
     private final ImovelRepository       imovelRepository;
+
     private final ContribuinteRepository contribuinteRepository; // para buscar o dono do imóvel
 
     private static final Logger log = LoggerFactory.getLogger(ImovelService.class);
 
- 
+
     @Override
     public Imovel salvar(Imovel imovel) {
         log.info("Iniciando o processo de salvar Imovel.");
@@ -38,7 +41,7 @@ public class ImovelService implements ImovelIService {
         Optional<Imovel> duplicado =
                 imovelRepository.findByInscricaoImobiliaria(imovel.getInscricaoImobiliaria());
         if (duplicado.isPresent()) {
-            throw new IllegalArgumentException("Esta inscrição imobiliária já está cadastrada no sistema.");
+            throw new BusinessException("Esta inscrição imobiliária já está cadastrada no sistema.");
         }
 
         // Garante que o Contribuinte informado existe no banco antes de associar
@@ -60,7 +63,7 @@ public class ImovelService implements ImovelIService {
         Optional<Imovel> duplicado =
                 imovelRepository.findByInscricaoImobiliaria(dadosNovos.getInscricaoImobiliaria());
         if (duplicado.isPresent() && !duplicado.get().getId().equals(id)) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Esta inscrição imobiliária já está sendo utilizada por outro imóvel.");
         }
 
@@ -98,13 +101,13 @@ public class ImovelService implements ImovelIService {
         return imovelRepository.save(imovelExistente);
     }
 
- 
+
     @Override
     public Imovel buscarPorId(Long id) {
         log.info("Buscando Imovel de ID: {}.", id);
 
         return imovelRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Imóvel não encontrado no banco de dados."));
+                .orElseThrow(() -> new BusinessException("Imóvel não encontrado no banco de dados."));
     }
 
 
@@ -127,7 +130,7 @@ public class ImovelService implements ImovelIService {
 
         if (id == null || id <= 0) {
             log.error("Tentativa de deletar com ID nulo ou inválido.");
-            throw new IllegalArgumentException("O ID do imóvel é inválido.");
+            throw new BusinessException("O ID do imóvel é inválido.");
         }
 
         Imovel imovel = buscarPorId(id);
@@ -142,33 +145,33 @@ public class ImovelService implements ImovelIService {
 
         if (imovel == null) {
             log.error("Falha: objeto Imovel nulo.");
-            throw new IllegalArgumentException("Os dados do imóvel não foram preenchidos.");
+            throw new BusinessException("Os dados do imóvel não foram preenchidos.");
         }
 
         // Inscrição imobiliária
         if (StringUtil.isNullOrEmpty(imovel.getInscricaoImobiliaria())) {
-            throw new IllegalArgumentException("A inscrição imobiliária é obrigatória.");
+            throw new BusinessException("A inscrição imobiliária é obrigatória.");
         }
         imovel.setInscricaoImobiliaria(imovel.getInscricaoImobiliaria().trim().toUpperCase());
 
         // Área do terreno
         if (imovel.getAreaTerreno() == null || imovel.getAreaTerreno() <= 0) {
-            throw new IllegalArgumentException("A área do terreno deve ser maior que zero.");
+            throw new BusinessException("A área do terreno deve ser maior que zero.");
         }
 
         // Área construída
         if (imovel.getAreaConstruida() == null || imovel.getAreaConstruida() < 0) {
-            throw new IllegalArgumentException("A área construída não pode ser negativa.");
+            throw new BusinessException("A área construída não pode ser negativa.");
         }
 
         // Valor venal
         if (imovel.getValorVenal() == null || imovel.getValorVenal() <= 0) {
-            throw new IllegalArgumentException("O valor venal deve ser maior que zero.");
+            throw new BusinessException("O valor venal deve ser maior que zero.");
         }
 
         // Contribuinte obrigatório
         if (imovel.getContribuinte() == null) {
-            throw new IllegalArgumentException("O imóvel deve estar associado a um contribuinte.");
+            throw new BusinessException("O imóvel deve estar associado a um contribuinte.");
         }
 
         // Endereço
@@ -179,34 +182,34 @@ public class ImovelService implements ImovelIService {
 
     private Contribuinte buscarContribuintePorId(Long contribuinteId) {
         return contribuinteRepository.findById(contribuinteId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
                         "Contribuinte de ID " + contribuinteId + " não encontrado no banco de dados."));
     }
 
-    
+
     // Valida Endereco (mesmo padrão de ContribuinteService)
     private void validarEndereco(Endereco endereco) {
         if (endereco == null) {
-            throw new IllegalArgumentException("Os dados de endereço do imóvel são obrigatórios.");
+            throw new BusinessException("Os dados de endereço do imóvel são obrigatórios.");
         }
         if (StringUtil.isNullOrEmpty(endereco.getLogradouro())) {
-            throw new IllegalArgumentException("O logradouro do endereço é obrigatório.");
+            throw new BusinessException("O logradouro do endereço é obrigatório.");
         }
         if (StringUtil.isNullOrEmpty(endereco.getNumero())) {
-            throw new IllegalArgumentException("O número do endereço é obrigatório.");
+            throw new BusinessException("O número do endereço é obrigatório.");
         }
         if (StringUtil.isNullOrEmpty(endereco.getBairro())) {
-            throw new IllegalArgumentException("O bairro do endereço é obrigatório.");
+            throw new BusinessException("O bairro do endereço é obrigatório.");
         }
         if (StringUtil.isNullOrEmpty(endereco.getCidade())) {
-            throw new IllegalArgumentException("A cidade do endereço é obrigatória.");
+            throw new BusinessException("A cidade do endereço é obrigatória.");
         }
         if (StringUtil.isNullOrEmpty(endereco.getEstado())) {
-            throw new IllegalArgumentException("O estado é obrigatório.");
+            throw new BusinessException("O estado é obrigatório.");
         }
         String cepDigitos = endereco.getCep() == null ? "" : endereco.getCep().replaceAll("\\D", "");
         if (cepDigitos.length() != 8) {
-            throw new IllegalArgumentException("O CEP deve ter exatamente 8 dígitos.");
+            throw new BusinessException("O CEP deve ter exatamente 8 dígitos.");
         }
 
         // Normaliza

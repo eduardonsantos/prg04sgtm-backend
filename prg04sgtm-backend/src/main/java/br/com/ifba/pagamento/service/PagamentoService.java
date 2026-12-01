@@ -1,4 +1,6 @@
 package br.com.ifba.pagamento.service;
+
+import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.boleto.repository.BoletosPrefeituraRepository;
 import br.com.ifba.pagamento.entity.Pagamento;
@@ -23,7 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class PagamentoService implements PagamentoIService {
 
     private final PagamentoRepository         pagamentoRepository;
+
     private final BoletosPrefeituraRepository boletoRepository;
+
     private final UsuarioRepository           usuarioRepository;
 
     private static final Logger log = LoggerFactory.getLogger(PagamentoService.class);
@@ -36,21 +40,21 @@ public class PagamentoService implements PagamentoIService {
         log.info("Processando baixa manual. BoletoID: {}, UsuarioID: {}", boletoId, usuarioId);
 
         BoletosPrefeitura boleto = boletoRepository.findById(boletoId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
                         "Boleto não encontrado no banco de dados."));
 
         if (pagamentoRepository.existsByBoletoPrefeituraIdAndAtivoTrue(boletoId)) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Este boleto já possui um pagamento ativo registrado.");
         }
 
         if ("PAGO".equals(boleto.getStatus())) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Este boleto já está marcado como PAGO.");
         }
 
         Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
                         "Usuário operador não encontrado no banco de dados."));
 
         Pagamento pagamento = new Pagamento();
@@ -71,15 +75,15 @@ public class PagamentoService implements PagamentoIService {
 
         Long boletoId = dadosNovos.getBoletoPrefeitura().getId();
         BoletosPrefeitura boletoNovo = boletoRepository.findById(boletoId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
                         "Boleto não encontrado no banco de dados."));
         Long usuarioId = dadosNovos.getUsuario().getId();
         Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
                         "Usuário operador não encontrado no banco de dados."));
 
         if (Boolean.FALSE.equals(pagamentoExistente.getAtivo())) {
-            throw new IllegalArgumentException("Pagamento não encontrado no banco de dados.");
+            throw new BusinessException("Pagamento não encontrado no banco de dados.");
         }
 
         BoletosPrefeitura boletoAntigo = pagamentoExistente.getBoletoPrefeitura();
@@ -94,11 +98,11 @@ public class PagamentoService implements PagamentoIService {
         }
 
         if (pagamentoRepository.existsByBoletoPrefeituraIdAndAtivoTrue(boletoId)) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Este boleto já possui um pagamento ativo registrado.");
         }
         if ("PAGO".equals(boletoNovo.getStatus())) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Este boleto já está marcado como PAGO.");
         }
 
@@ -119,7 +123,7 @@ public class PagamentoService implements PagamentoIService {
     public Pagamento buscarPorId(Long id) {
         log.info("Buscando Pagamento ID: {}", id);
         return pagamentoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new BusinessException(
                         "Pagamento não encontrado no banco de dados."));
     }
 
@@ -150,13 +154,13 @@ public class PagamentoService implements PagamentoIService {
 
         if (id == null || id <= 0) {
             log.error("Tentativa de estornar com ID nulo ou inválido.");
-            throw new IllegalArgumentException("O ID do pagamento é inválido.");
+            throw new BusinessException("O ID do pagamento é inválido.");
         }
 
         Pagamento pagamento = buscarPorId(id);
 
         if ("ESTORNADO".equals(pagamento.getStatus())) {
-            throw new IllegalArgumentException(
+            throw new BusinessException(
                     "Este pagamento já foi estornado anteriormente.");
         }
 

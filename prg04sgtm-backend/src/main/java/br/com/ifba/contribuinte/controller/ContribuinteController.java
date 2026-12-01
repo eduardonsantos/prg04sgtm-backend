@@ -1,5 +1,7 @@
 package br.com.ifba.contribuinte.controller;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.contribuinte.dto.ContribuinteRequestDto;
 import br.com.ifba.contribuinte.dto.ContribuinteResponseDto;
 import br.com.ifba.contribuinte.entity.Contribuinte;
@@ -33,6 +35,8 @@ public class ContribuinteController {
 
     private final ContribuinteIService contribuinteService;
 
+    private final ObjectMapperUtil objectMapperUtil;
+
     /**
      * Responsabilidade: Cadastrar um novo contribuinte no sistema com endereço cascateado.
      * Status HTTP: Retorna 201 Created com o DTO do contribuinte gerado.
@@ -46,9 +50,9 @@ public class ContribuinteController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ContribuinteResponseDto> salvar(@Valid @RequestBody ContribuinteRequestDto dto) {
-        Contribuinte entity = dto.paraEntidade();
+        Contribuinte entity = objectMapperUtil.map(dto, Contribuinte.class);
         Contribuinte salvo = contribuinteService.salvar(entity);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ContribuinteResponseDto.deEntidade(salvo));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ContribuinteResponseDto.class));
     }
 
     /**
@@ -62,9 +66,7 @@ public class ContribuinteController {
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<ContribuinteResponseDto>> listarAtivos() {
         List<Contribuinte> ativos = contribuinteService.listarAtivos();
-        List<ContribuinteResponseDto> response = ativos.stream()
-                .map(ContribuinteResponseDto::deEntidade)
-                .toList();
+        List<ContribuinteResponseDto> response = objectMapperUtil.mapAll(ativos, ContribuinteResponseDto.class);
         return ResponseEntity.ok(response);
     }
 
@@ -79,18 +81,11 @@ public class ContribuinteController {
      */
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ContribuinteResponseDto> buscarPorId(@PathVariable("id") Long id) {
-        try {
-            Contribuinte entity = contribuinteService.buscarPorId(id);
-            if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-            }
-            return ResponseEntity.ok(ContribuinteResponseDto.deEntidade(entity));
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        Contribuinte entity = contribuinteService.buscarPorId(id);
+        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
+            throw new BusinessException("Recurso nao encontrado.");
         }
+        return ResponseEntity.ok(objectMapperUtil.map(entity, ContribuinteResponseDto.class));
     }
 
     /**
@@ -107,18 +102,11 @@ public class ContribuinteController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> atualizar(@Valid @RequestBody ContribuinteRequestDto dto) {
         if (dto.id() == null) {
-            throw new IllegalArgumentException("O ID do contribuinte é obrigatório para atualização.");
+            throw new BusinessException("O ID do contribuinte é obrigatório para atualização.");
         }
-        try {
-            Contribuinte entity = dto.paraEntidade();
-            contribuinteService.atualizar(dto.id(), entity);
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        Contribuinte entity = objectMapperUtil.map(dto, Contribuinte.class);
+        contribuinteService.atualizar(dto.id(), entity);
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
     /**
@@ -132,14 +120,7 @@ public class ContribuinteController {
      */
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
-        try {
-            contribuinteService.inativar(id);
-            return ResponseEntity.noContent().build();
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        contribuinteService.inativar(id);
+        return ResponseEntity.noContent().build();
     }
 }

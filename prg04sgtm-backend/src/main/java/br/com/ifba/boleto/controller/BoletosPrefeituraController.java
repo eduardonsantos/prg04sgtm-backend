@@ -1,5 +1,7 @@
 package br.com.ifba.boleto.controller;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.boleto.dto.BoletoStatusRequestDto;
 import br.com.ifba.boleto.dto.BoletosPrefeituraRequestDto;
 import br.com.ifba.boleto.dto.BoletosPrefeituraResponseDto;
@@ -35,6 +37,8 @@ public class BoletosPrefeituraController {
 
     private final BoletosPrefeituraIService boletoService;
 
+    private final ObjectMapperUtil objectMapperUtil;
+
     /**
      * Responsabilidade: Emitir ou cadastrar manualmente um boleto da prefeitura.
      * Status HTTP: Retorna 201 Created com o DTO do boleto criado.
@@ -48,9 +52,9 @@ public class BoletosPrefeituraController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BoletosPrefeituraResponseDto> salvar(@Valid @RequestBody BoletosPrefeituraRequestDto dto) {
-        BoletosPrefeitura entity = dto.paraEntidade();
+        BoletosPrefeitura entity = objectMapperUtil.map(dto, BoletosPrefeitura.class);
         BoletosPrefeitura salvo = boletoService.salvar(entity);
-        return ResponseEntity.status(HttpStatus.CREATED).body(BoletosPrefeituraResponseDto.deEntidade(salvo));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, BoletosPrefeituraResponseDto.class));
     }
 
     /**
@@ -64,9 +68,7 @@ public class BoletosPrefeituraController {
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<BoletosPrefeituraResponseDto>> listarAtivos() {
         List<BoletosPrefeitura> ativos = boletoService.listarAtivos();
-        List<BoletosPrefeituraResponseDto> response = ativos.stream()
-                .map(BoletosPrefeituraResponseDto::deEntidade)
-                .toList();
+        List<BoletosPrefeituraResponseDto> response = objectMapperUtil.mapAll(ativos, BoletosPrefeituraResponseDto.class);
         return ResponseEntity.ok(response);
     }
 
@@ -81,18 +83,11 @@ public class BoletosPrefeituraController {
      */
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BoletosPrefeituraResponseDto> buscarPorId(@PathVariable("id") Long id) {
-        try {
-            BoletosPrefeitura entity = boletoService.buscarPorId(id);
-            if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-            }
-            return ResponseEntity.ok(BoletosPrefeituraResponseDto.deEntidade(entity));
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        BoletosPrefeitura entity = boletoService.buscarPorId(id);
+        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
+            throw new BusinessException("Recurso nao encontrado.");
         }
+        return ResponseEntity.ok(objectMapperUtil.map(entity, BoletosPrefeituraResponseDto.class));
     }
 
     /**
@@ -109,18 +104,11 @@ public class BoletosPrefeituraController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> atualizar(@Valid @RequestBody BoletosPrefeituraRequestDto dto) {
         if (dto.id() == null) {
-            throw new IllegalArgumentException("O ID do boleto é obrigatório para atualização.");
+            throw new BusinessException("O ID do boleto é obrigatório para atualização.");
         }
-        try {
-            BoletosPrefeitura entity = dto.paraEntidade();
-            boletoService.atualizar(dto.id(), entity);
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        BoletosPrefeitura entity = objectMapperUtil.map(dto, BoletosPrefeitura.class);
+        boletoService.atualizar(dto.id(), entity);
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
     /**
@@ -134,15 +122,8 @@ public class BoletosPrefeituraController {
      */
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
-        try {
-            boletoService.inativar(id);
-            return ResponseEntity.noContent().build();
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        boletoService.inativar(id);
+        return ResponseEntity.noContent().build();
     }
 
     /**
@@ -157,14 +138,7 @@ public class BoletosPrefeituraController {
      */
     @PatchMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BoletosPrefeituraResponseDto> atualizarStatus(@PathVariable Long id, @Valid @RequestBody BoletoStatusRequestDto dto) {
-        try {
-            BoletosPrefeitura atualizado = boletoService.atualizarStatus(id, dto.status());
-            return ResponseEntity.ok(BoletosPrefeituraResponseDto.deEntidade(atualizado));
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() == null || !e.getMessage().contains("não encontrado")) {
-                throw e;
-            }
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
+        BoletosPrefeitura atualizado = boletoService.atualizarStatus(id, dto.status());
+        return ResponseEntity.ok(objectMapperUtil.map(atualizado, BoletosPrefeituraResponseDto.class));
     }
 }
