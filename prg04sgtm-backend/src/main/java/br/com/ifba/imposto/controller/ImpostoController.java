@@ -1,8 +1,8 @@
 package br.com.ifba.imposto.controller;
 
-import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
-import br.com.ifba.imposto.dto.ImpostoRequestDto;
+import br.com.ifba.imposto.dto.ImpostoPostRequestDto;
+import br.com.ifba.imposto.dto.ImpostoPutRequestDto;
 import br.com.ifba.imposto.dto.ImpostoResponseDto;
 import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.service.ImpostoIService;
@@ -49,7 +49,7 @@ public class ImpostoController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ImpostoResponseDto> salvar(@Valid @RequestBody ImpostoRequestDto dto) {
+    public ResponseEntity<ImpostoResponseDto> salvar(@Valid @RequestBody ImpostoPostRequestDto dto) {
         Imposto entity = objectMapperUtil.map(dto, Imposto.class);
         Imposto salvo = impostoService.salvar(entity);
         return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ImpostoResponseDto.class));
@@ -67,7 +67,7 @@ public class ImpostoController {
     public ResponseEntity<List<ImpostoResponseDto>> listarAtivos() {
         List<Imposto> ativos = impostoService.listarAtivos();
         List<ImpostoResponseDto> response = objectMapperUtil.mapAll(ativos, ImpostoResponseDto.class);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
     /**
@@ -82,10 +82,7 @@ public class ImpostoController {
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ImpostoResponseDto> buscarPorId(@PathVariable("id") Long id) {
         Imposto entity = impostoService.buscarPorId(id);
-        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-            throw new BusinessException("Recurso nao encontrado.");
-        }
-        return ResponseEntity.ok(objectMapperUtil.map(entity, ImpostoResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, ImpostoResponseDto.class));
     }
 
     /**
@@ -100,10 +97,7 @@ public class ImpostoController {
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> atualizar(@Valid @RequestBody ImpostoRequestDto dto) {
-        if (dto.id() == null) {
-            throw new BusinessException("O ID do imposto é obrigatório para atualização.");
-        }
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody ImpostoPutRequestDto dto) {
         Imposto entity = objectMapperUtil.map(dto, Imposto.class);
         impostoService.atualizar(dto.id(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
@@ -121,6 +115,6 @@ public class ImpostoController {
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         impostoService.inativar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

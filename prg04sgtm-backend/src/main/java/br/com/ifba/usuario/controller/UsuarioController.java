@@ -1,9 +1,9 @@
 package br.com.ifba.usuario.controller;
 
-import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.usuario.dto.LoginRequestDto;
-import br.com.ifba.usuario.dto.UsuarioRequestDto;
+import br.com.ifba.usuario.dto.UsuarioPostRequestDto;
+import br.com.ifba.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.usuario.dto.UsuarioResponseDto;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.service.UsuarioIService;
@@ -48,7 +48,7 @@ public class UsuarioController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<UsuarioResponseDto> save(@Valid @RequestBody UsuarioRequestDto dto) {
+    public ResponseEntity<UsuarioResponseDto> save(@Valid @RequestBody UsuarioPostRequestDto dto) {
         Usuario entity = objectMapperUtil.map(dto, Usuario.class);
         Usuario salvo = usuarioService.salvar(entity);
         return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, UsuarioResponseDto.class));
@@ -79,9 +79,6 @@ public class UsuarioController {
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<UsuarioResponseDto> findById(@PathVariable("id") Long id) {
         Usuario entity = usuarioService.buscarPorId(id);
-        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-            throw new BusinessException("Recurso nao encontrado.");
-        }
         return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, UsuarioResponseDto.class));
     }
 
@@ -96,10 +93,7 @@ public class UsuarioController {
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> update(@Valid @RequestBody UsuarioRequestDto dto) {
-        if (dto.id() == null) {
-            throw new BusinessException("O ID do usuário é obrigatório para atualização.");
-        }
+    public ResponseEntity<Void> update(@Valid @RequestBody UsuarioPutRequestDto dto) {
         Usuario entity = objectMapperUtil.map(dto, Usuario.class);
         usuarioService.atualizar(dto.id(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);

@@ -10,7 +10,7 @@ import java.util.List;
  */
 public interface PagamentoIService {
 
-    Pagamento salvar(Long boletoId, Long usuarioId);
+    Pagamento salvar(Pagamento pagamento);
 
     Pagamento atualizar(Long id, Pagamento pagamento);
 

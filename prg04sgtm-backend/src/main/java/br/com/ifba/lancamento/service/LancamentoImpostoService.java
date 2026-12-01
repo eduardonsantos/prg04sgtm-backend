@@ -39,6 +39,9 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
     @Override
     public LancamentoImposto salvar(LancamentoImposto lancamento, Integer quantidadeParcelas) {
         log.info("Iniciando processo de salvar LancamentoImposto.");
+        if (lancamento == null || lancamento.getId() != null) {
+            throw new BusinessException("Dados inválidos para criação.");
+        }
 
         validarParcelas(quantidadeParcelas);
 
@@ -73,6 +76,9 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
     @Override
     public LancamentoImposto atualizar(Long id, LancamentoImposto dadosNovos) {
         log.info("Atualizando LancamentoImposto ID: {}", id);
+        if (id == null || dadosNovos == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
 
         LancamentoImposto existente = buscarPorId(id);
 
@@ -92,9 +98,15 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
     @Override
     public LancamentoImposto buscarPorId(Long id) {
         log.info("Buscando LancamentoImposto ID: {}", id);
-        return lancamentoRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(
-                        "Lançamento de imposto não encontrado no banco de dados."));
+        if (id == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        LancamentoImposto lancamento = lancamentoRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+        if (Boolean.FALSE.equals(lancamento.getAtivo())) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        return lancamento;
     }
 
 

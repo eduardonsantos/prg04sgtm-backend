@@ -36,7 +36,18 @@ public class PagamentoService implements PagamentoIService {
     // SAVE (baixa manual de boleto)
     // -------------------------------------------------------------------------
     @Override
-    public Pagamento salvar(Long boletoId, Long usuarioId) {
+    public Pagamento salvar(Pagamento pagamento) {
+        if (pagamento == null || pagamento.getId() != null) {
+            throw new BusinessException("Dados inválidos para criação.");
+        }
+        if (pagamento.getBoletoPrefeitura() == null
+                || pagamento.getBoletoPrefeitura().getId() == null
+                || pagamento.getUsuario() == null
+                || pagamento.getUsuario().getId() == null) {
+            throw new BusinessException("Dados inválidos para criação.");
+        }
+        Long boletoId = pagamento.getBoletoPrefeitura().getId();
+        Long usuarioId = pagamento.getUsuario().getId();
         log.info("Processando baixa manual. BoletoID: {}, UsuarioID: {}", boletoId, usuarioId);
 
         BoletosPrefeitura boleto = boletoRepository.findById(boletoId)
@@ -57,7 +68,6 @@ public class PagamentoService implements PagamentoIService {
                 .orElseThrow(() -> new BusinessException(
                         "Usuário operador não encontrado no banco de dados."));
 
-        Pagamento pagamento = new Pagamento();
         pagamento.processarBaixaManual(boleto, usuario);
 
         boletoRepository.save(boleto);
@@ -71,6 +81,9 @@ public class PagamentoService implements PagamentoIService {
     @Override
     public Pagamento atualizar(Long id, Pagamento dadosNovos) {
         log.info("Iniciando processo de atualização do Pagamento ID: {}", id);
+        if (id == null || dadosNovos == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
         Pagamento pagamentoExistente = buscarPorId(id);
 
         Long boletoId = dadosNovos.getBoletoPrefeitura().getId();
@@ -122,9 +135,15 @@ public class PagamentoService implements PagamentoIService {
     @Override
     public Pagamento buscarPorId(Long id) {
         log.info("Buscando Pagamento ID: {}", id);
-        return pagamentoRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(
-                        "Pagamento não encontrado no banco de dados."));
+        if (id == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        Pagamento pagamento = pagamentoRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+        if (Boolean.FALSE.equals(pagamento.getAtivo())) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        return pagamento;
     }
 
     // -------------------------------------------------------------------------

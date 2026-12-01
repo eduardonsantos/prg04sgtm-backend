@@ -7,10 +7,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
-/**
- * DTO record de requisição para cadastro de Lançamento de Imposto.
- */
-public record LancamentoImpostoRequestDto(
+public record LancamentoImpostoPutRequestDto(
+    @NotNull(message = "O ID é obrigatório para atualização.")
     Long id,
 
     @NotNull(message = "O ID do imóvel é obrigatório")

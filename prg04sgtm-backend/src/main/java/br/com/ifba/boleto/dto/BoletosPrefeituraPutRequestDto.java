@@ -6,10 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
 
-/**
- * DTO record de requisição para criação/atualização de Boleto da Prefeitura.
- */
-public record BoletosPrefeituraRequestDto(
+public record BoletosPrefeituraPutRequestDto(
+    @NotNull(message = "O ID é obrigatório para atualização.")
     Long id,
 
     String numeroCodigoBarras,

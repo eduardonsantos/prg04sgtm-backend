@@ -1,9 +1,9 @@
 package br.com.ifba.boleto.controller;
 
-import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.boleto.dto.BoletoStatusRequestDto;
-import br.com.ifba.boleto.dto.BoletosPrefeituraRequestDto;
+import br.com.ifba.boleto.dto.BoletosPrefeituraPostRequestDto;
+import br.com.ifba.boleto.dto.BoletosPrefeituraPutRequestDto;
 import br.com.ifba.boleto.dto.BoletosPrefeituraResponseDto;
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.boleto.service.BoletosPrefeituraIService;
@@ -51,7 +51,7 @@ public class BoletosPrefeituraController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<BoletosPrefeituraResponseDto> salvar(@Valid @RequestBody BoletosPrefeituraRequestDto dto) {
+    public ResponseEntity<BoletosPrefeituraResponseDto> salvar(@Valid @RequestBody BoletosPrefeituraPostRequestDto dto) {
         BoletosPrefeitura entity = objectMapperUtil.map(dto, BoletosPrefeitura.class);
         BoletosPrefeitura salvo = boletoService.salvar(entity);
         return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, BoletosPrefeituraResponseDto.class));
@@ -69,7 +69,7 @@ public class BoletosPrefeituraController {
     public ResponseEntity<List<BoletosPrefeituraResponseDto>> listarAtivos() {
         List<BoletosPrefeitura> ativos = boletoService.listarAtivos();
         List<BoletosPrefeituraResponseDto> response = objectMapperUtil.mapAll(ativos, BoletosPrefeituraResponseDto.class);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
     /**
@@ -84,10 +84,7 @@ public class BoletosPrefeituraController {
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BoletosPrefeituraResponseDto> buscarPorId(@PathVariable("id") Long id) {
         BoletosPrefeitura entity = boletoService.buscarPorId(id);
-        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-            throw new BusinessException("Recurso nao encontrado.");
-        }
-        return ResponseEntity.ok(objectMapperUtil.map(entity, BoletosPrefeituraResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, BoletosPrefeituraResponseDto.class));
     }
 
     /**
@@ -102,10 +99,7 @@ public class BoletosPrefeituraController {
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> atualizar(@Valid @RequestBody BoletosPrefeituraRequestDto dto) {
-        if (dto.id() == null) {
-            throw new BusinessException("O ID do boleto é obrigatório para atualização.");
-        }
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody BoletosPrefeituraPutRequestDto dto) {
         BoletosPrefeitura entity = objectMapperUtil.map(dto, BoletosPrefeitura.class);
         boletoService.atualizar(dto.id(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
@@ -123,7 +117,7 @@ public class BoletosPrefeituraController {
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         boletoService.inativar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
     /**
@@ -139,6 +133,6 @@ public class BoletosPrefeituraController {
     @PatchMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BoletosPrefeituraResponseDto> atualizarStatus(@PathVariable Long id, @Valid @RequestBody BoletoStatusRequestDto dto) {
         BoletosPrefeitura atualizado = boletoService.atualizarStatus(id, dto.status());
-        return ResponseEntity.ok(objectMapperUtil.map(atualizado, BoletosPrefeituraResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(atualizado, BoletosPrefeituraResponseDto.class));
     }
 }

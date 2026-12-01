@@ -32,6 +32,9 @@ public class ImpostoService implements ImpostoIService {
     @Override
     public Imposto salvar(Imposto imposto) {
         log.info("Salvando novo imposto.");
+        if (imposto == null || imposto.getId() != null) {
+            throw new BusinessException("Dados inválidos para criação.");
+        }
         validarImposto(imposto);
         return impostoRepository.save(imposto);
     }
@@ -39,6 +42,9 @@ public class ImpostoService implements ImpostoIService {
     @Override
     public Imposto atualizar(Long id, Imposto dadosNovos) {
         log.info("Atualizando imposto ID: {}", id);
+        if (id == null || dadosNovos == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
         Imposto impostoExistente = buscarPorId(id);
 
         impostoExistente.setDescricao(dadosNovos.getDescricao());
@@ -59,8 +65,15 @@ public class ImpostoService implements ImpostoIService {
 
     @Override
     public Imposto buscarPorId(Long id) {
-        return impostoRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Imposto não encontrado."));
+        if (id == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        Imposto imposto = impostoRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+        if (Boolean.FALSE.equals(imposto.getAtivo())) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        return imposto;
     }
 
     @Override

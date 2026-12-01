@@ -5,10 +5,8 @@ import br.com.ifba.pagamento.entity.Pagamento;
 import br.com.ifba.usuario.entity.Usuario;
 import jakarta.validation.constraints.NotNull;
 
-/**
- * DTO record de requisição para registro de Pagamento (baixa manual de boleto).
- */
-public record PagamentoRequestDto(
+public record PagamentoPutRequestDto(
+    @NotNull(message = "O ID é obrigatório para atualização.")
     Long id,
 
     @NotNull(message = "O ID do boleto é obrigatório")

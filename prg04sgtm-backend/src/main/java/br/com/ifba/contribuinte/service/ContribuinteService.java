@@ -33,6 +33,9 @@ public class ContribuinteService implements ContribuinteIService {
     @Override
     public Contribuinte salvar(Contribuinte contribuinte) {
         log.info("Iniciando o processo de salvar Contribuinte.");
+        if (contribuinte == null || contribuinte.getId() != null) {
+            throw new BusinessException("Dados inválidos para criação.");
+        }
         validarContribuinte(contribuinte);
 
         Optional<Contribuinte> duplicado = contribuinteRepository.findByCpfCnpj(contribuinte.getCpfCnpj());
@@ -50,6 +53,9 @@ public class ContribuinteService implements ContribuinteIService {
     @Override
     public Contribuinte atualizar(Long id, Contribuinte dadosNovos) {
         log.info("Iniciando processo de atualização de Contribuinte para o ID: {}", id);
+        if (id == null || dadosNovos == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
 
         Contribuinte contribuinteExistente = buscarPorId(id);
 
@@ -95,8 +101,15 @@ public class ContribuinteService implements ContribuinteIService {
     public Contribuinte buscarPorId(Long id) {
         log.info("Buscando Contribuinte de ID: {}.", id);
 
-        return contribuinteRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Contribuinte não encontrado no banco de dados."));
+        if (id == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        Contribuinte contribuinte = contribuinteRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+        if (Boolean.FALSE.equals(contribuinte.getAtivo())) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        return contribuinte;
     }
 
     // -------------------------------------------------------------------------

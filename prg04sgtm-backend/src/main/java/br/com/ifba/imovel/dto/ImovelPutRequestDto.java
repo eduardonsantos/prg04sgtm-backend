@@ -8,10 +8,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
-/**
- * DTO record de requisição para cadastro e atualização de Imóvel.
- */
-public record ImovelRequestDto(
+public record ImovelPutRequestDto(
+    @NotNull(message = "O ID é obrigatório para atualização.")
     Long id,
 
     @NotBlank(message = "A inscrição imobiliária é obrigatória")

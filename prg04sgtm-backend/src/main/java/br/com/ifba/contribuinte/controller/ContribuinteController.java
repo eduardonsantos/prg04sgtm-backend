@@ -1,8 +1,8 @@
 package br.com.ifba.contribuinte.controller;
 
-import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
-import br.com.ifba.contribuinte.dto.ContribuinteRequestDto;
+import br.com.ifba.contribuinte.dto.ContribuintePostRequestDto;
+import br.com.ifba.contribuinte.dto.ContribuintePutRequestDto;
 import br.com.ifba.contribuinte.dto.ContribuinteResponseDto;
 import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.contribuinte.service.ContribuinteIService;
@@ -49,7 +49,7 @@ public class ContribuinteController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ContribuinteResponseDto> salvar(@Valid @RequestBody ContribuinteRequestDto dto) {
+    public ResponseEntity<ContribuinteResponseDto> salvar(@Valid @RequestBody ContribuintePostRequestDto dto) {
         Contribuinte entity = objectMapperUtil.map(dto, Contribuinte.class);
         Contribuinte salvo = contribuinteService.salvar(entity);
         return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ContribuinteResponseDto.class));
@@ -67,7 +67,7 @@ public class ContribuinteController {
     public ResponseEntity<List<ContribuinteResponseDto>> listarAtivos() {
         List<Contribuinte> ativos = contribuinteService.listarAtivos();
         List<ContribuinteResponseDto> response = objectMapperUtil.mapAll(ativos, ContribuinteResponseDto.class);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
     /**
@@ -82,10 +82,7 @@ public class ContribuinteController {
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ContribuinteResponseDto> buscarPorId(@PathVariable("id") Long id) {
         Contribuinte entity = contribuinteService.buscarPorId(id);
-        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-            throw new BusinessException("Recurso nao encontrado.");
-        }
-        return ResponseEntity.ok(objectMapperUtil.map(entity, ContribuinteResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, ContribuinteResponseDto.class));
     }
 
     /**
@@ -100,10 +97,7 @@ public class ContribuinteController {
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> atualizar(@Valid @RequestBody ContribuinteRequestDto dto) {
-        if (dto.id() == null) {
-            throw new BusinessException("O ID do contribuinte é obrigatório para atualização.");
-        }
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody ContribuintePutRequestDto dto) {
         Contribuinte entity = objectMapperUtil.map(dto, Contribuinte.class);
         contribuinteService.atualizar(dto.id(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
@@ -121,6 +115,6 @@ public class ContribuinteController {
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         contribuinteService.inativar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

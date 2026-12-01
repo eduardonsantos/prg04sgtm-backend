@@ -32,6 +32,9 @@ public class UsuarioService implements UsuarioIService {
     @Override
     public Usuario salvar(Usuario usuario) {
         log.info("Iniciando o processo de salvar ");
+        if (usuario == null || usuario.getId() != null) {
+            throw new BusinessException("Dados inválidos para criação.");
+        }
         validarUsuario(usuario);
         Optional<Usuario> usuarioComMesmoLogin = usuarioRepository.findByLogin(usuario.getLogin());
         if (usuarioComMesmoLogin.isPresent()) {
@@ -43,6 +46,9 @@ public class UsuarioService implements UsuarioIService {
     @Override
     public Usuario atualizar(Long id, Usuario dadosNovos) {
         log.info("Iniciando processo de atualização de cadastro para o ID: {}", id);
+        if (id == null || dadosNovos == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
         Usuario usuarioExistente = buscarPorId(id);
 
         //para proteger o ADMIN
@@ -85,13 +91,15 @@ public class UsuarioService implements UsuarioIService {
     public Usuario buscarPorId(Long id) {
         log.info("Buscando usuário de ID: {}.", id);
 
-        Optional<Usuario> usuarioEncontrado = usuarioRepository.findById(id);
-
-        if (usuarioEncontrado.isEmpty()) {
-            throw new BusinessException("Usuário não encontrado no banco de dados.");
+        if (id == null) {
+            throw new BusinessException("Recurso não encontrado.");
         }
-
-        return usuarioEncontrado.get();
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+        if (Boolean.FALSE.equals(usuario.getAtivo())) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        return usuario;
     }
 
     @Override

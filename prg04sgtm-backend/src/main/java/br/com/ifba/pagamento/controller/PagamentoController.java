@@ -1,8 +1,8 @@
 package br.com.ifba.pagamento.controller;
 
-import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
-import br.com.ifba.pagamento.dto.PagamentoRequestDto;
+import br.com.ifba.pagamento.dto.PagamentoPostRequestDto;
+import br.com.ifba.pagamento.dto.PagamentoPutRequestDto;
 import br.com.ifba.pagamento.dto.PagamentoResponseDto;
 import br.com.ifba.pagamento.entity.Pagamento;
 import br.com.ifba.pagamento.service.PagamentoIService;
@@ -49,11 +49,9 @@ public class PagamentoController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<PagamentoResponseDto> salvar(@Valid @RequestBody PagamentoRequestDto dto) {
+    public ResponseEntity<PagamentoResponseDto> salvar(@Valid @RequestBody PagamentoPostRequestDto dto) {
         Pagamento solicitacao = objectMapperUtil.map(dto, Pagamento.class);
-        Pagamento salvo = pagamentoService.salvar(
-                solicitacao.getBoletoPrefeitura().getId(),
-                solicitacao.getUsuario().getId());
+        Pagamento salvo = pagamentoService.salvar(solicitacao);
         return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, PagamentoResponseDto.class));
     }
 
@@ -69,7 +67,7 @@ public class PagamentoController {
     public ResponseEntity<List<PagamentoResponseDto>> listarAtivos() {
         List<Pagamento> ativos = pagamentoService.listarAtivos();
         List<PagamentoResponseDto> response = objectMapperUtil.mapAll(ativos, PagamentoResponseDto.class);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
     /**
@@ -84,10 +82,7 @@ public class PagamentoController {
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PagamentoResponseDto> buscarPorId(@PathVariable("id") Long id) {
         Pagamento entity = pagamentoService.buscarPorId(id);
-        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-            throw new BusinessException("Recurso nao encontrado.");
-        }
-        return ResponseEntity.ok(objectMapperUtil.map(entity, PagamentoResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, PagamentoResponseDto.class));
     }
 
     /**
@@ -102,10 +97,7 @@ public class PagamentoController {
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> atualizar(@Valid @RequestBody PagamentoRequestDto dto) {
-        if (dto.id() == null) {
-            throw new BusinessException("O ID do pagamento é obrigatório para atualização.");
-        }
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody PagamentoPutRequestDto dto) {
         Pagamento entity = objectMapperUtil.map(dto, Pagamento.class);
         pagamentoService.atualizar(dto.id(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
@@ -123,6 +115,6 @@ public class PagamentoController {
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> estornar(@PathVariable("id") Long id) {
         pagamentoService.estornar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

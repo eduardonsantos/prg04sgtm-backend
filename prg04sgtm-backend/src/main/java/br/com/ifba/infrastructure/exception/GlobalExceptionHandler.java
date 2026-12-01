@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -61,6 +62,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDto> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         String mensagem = "Parâmetro '" + ex.getName() + "' inválido";
         return construirMensagemDeErro(HttpStatus.BAD_REQUEST, mensagem, ex, List.of());
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponseDto> handleMessageNotReadable(HttpMessageNotReadableException ex) {
+        log.warn("Requisição com corpo JSON inválido.", ex);
+        return construirMensagemDeErro(
+                HttpStatus.BAD_REQUEST,
+                "O corpo da requisição contém JSON inválido.",
+                ex,
+                List.of());
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

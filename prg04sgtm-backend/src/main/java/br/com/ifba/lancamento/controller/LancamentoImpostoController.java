@@ -1,8 +1,8 @@
 package br.com.ifba.lancamento.controller;
 
-import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
-import br.com.ifba.lancamento.dto.LancamentoImpostoRequestDto;
+import br.com.ifba.lancamento.dto.LancamentoImpostoPostRequestDto;
+import br.com.ifba.lancamento.dto.LancamentoImpostoPutRequestDto;
 import br.com.ifba.lancamento.dto.LancamentoImpostoResponseDto;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.lancamento.service.LancamentoImpostoIService;
@@ -49,7 +49,7 @@ public class LancamentoImpostoController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<LancamentoImpostoResponseDto> salvar(@Valid @RequestBody LancamentoImpostoRequestDto dto) {
+    public ResponseEntity<LancamentoImpostoResponseDto> salvar(@Valid @RequestBody LancamentoImpostoPostRequestDto dto) {
         LancamentoImposto entity = objectMapperUtil.map(dto, LancamentoImposto.class);
         LancamentoImposto salvo = lancamentoService.salvar(entity, dto.quantidadeParcelas());
         return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, LancamentoImpostoResponseDto.class));
@@ -67,7 +67,7 @@ public class LancamentoImpostoController {
     public ResponseEntity<List<LancamentoImpostoResponseDto>> listarAtivos() {
         List<LancamentoImposto> ativos = lancamentoService.listarAtivos();
         List<LancamentoImpostoResponseDto> response = objectMapperUtil.mapAll(ativos, LancamentoImpostoResponseDto.class);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
     /**
@@ -82,10 +82,7 @@ public class LancamentoImpostoController {
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<LancamentoImpostoResponseDto> buscarPorId(@PathVariable("id") Long id) {
         LancamentoImposto entity = lancamentoService.buscarPorId(id);
-        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-            throw new BusinessException("Recurso nao encontrado.");
-        }
-        return ResponseEntity.ok(objectMapperUtil.map(entity, LancamentoImpostoResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, LancamentoImpostoResponseDto.class));
     }
 
     /**
@@ -100,10 +97,7 @@ public class LancamentoImpostoController {
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> atualizar(@Valid @RequestBody LancamentoImpostoRequestDto dto) {
-        if (dto.id() == null) {
-            throw new BusinessException("O ID do lançamento é obrigatório para atualização.");
-        }
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody LancamentoImpostoPutRequestDto dto) {
         LancamentoImposto entity = objectMapperUtil.map(dto, LancamentoImposto.class);
         lancamentoService.atualizar(dto.id(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
@@ -121,6 +115,6 @@ public class LancamentoImpostoController {
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         lancamentoService.inativar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

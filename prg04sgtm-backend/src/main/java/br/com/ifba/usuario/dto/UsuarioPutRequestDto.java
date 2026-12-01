@@ -6,11 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/**
- * DTO record de requisição para cadastro e atualização de Usuário.
- * O campo {@code id} é opcional no POST (ignorado) e obrigatório no PUT /update.
- */
-public record UsuarioRequestDto(
+public record UsuarioPutRequestDto(
+    @NotNull(message = "O ID é obrigatório para atualização.")
     Long id,
 
     @NotBlank(message = "O nome do usuário é obrigatório")

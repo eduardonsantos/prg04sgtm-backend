@@ -1,8 +1,8 @@
 package br.com.ifba.imovel.controller;
 
-import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
-import br.com.ifba.imovel.dto.ImovelRequestDto;
+import br.com.ifba.imovel.dto.ImovelPostRequestDto;
+import br.com.ifba.imovel.dto.ImovelPutRequestDto;
 import br.com.ifba.imovel.dto.ImovelResponseDto;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imovel.service.ImovelIService;
@@ -49,7 +49,7 @@ public class ImovelController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ImovelResponseDto> salvar(@Valid @RequestBody ImovelRequestDto dto) {
+    public ResponseEntity<ImovelResponseDto> salvar(@Valid @RequestBody ImovelPostRequestDto dto) {
         Imovel entity = objectMapperUtil.map(dto, Imovel.class);
         Imovel salvo = imovelService.salvar(entity);
         return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ImovelResponseDto.class));
@@ -67,7 +67,7 @@ public class ImovelController {
     public ResponseEntity<List<ImovelResponseDto>> listarAtivos() {
         List<Imovel> ativos = imovelService.listarAtivos();
         List<ImovelResponseDto> response = objectMapperUtil.mapAll(ativos, ImovelResponseDto.class);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
     /**
@@ -82,10 +82,7 @@ public class ImovelController {
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ImovelResponseDto> buscarPorId(@PathVariable("id") Long id) {
         Imovel entity = imovelService.buscarPorId(id);
-        if (entity == null || Boolean.FALSE.equals(entity.getAtivo())) {
-            throw new BusinessException("Recurso nao encontrado.");
-        }
-        return ResponseEntity.ok(objectMapperUtil.map(entity, ImovelResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, ImovelResponseDto.class));
     }
 
     /**
@@ -100,10 +97,7 @@ public class ImovelController {
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> atualizar(@Valid @RequestBody ImovelRequestDto dto) {
-        if (dto.id() == null) {
-            throw new BusinessException("O ID do imóvel é obrigatório para atualização.");
-        }
+    public ResponseEntity<Void> atualizar(@Valid @RequestBody ImovelPutRequestDto dto) {
         Imovel entity = objectMapperUtil.map(dto, Imovel.class);
         imovelService.atualizar(dto.id(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
@@ -121,6 +115,6 @@ public class ImovelController {
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         imovelService.inativar(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

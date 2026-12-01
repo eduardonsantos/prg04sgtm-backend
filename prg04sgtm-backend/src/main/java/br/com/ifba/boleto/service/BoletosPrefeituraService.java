@@ -26,6 +26,9 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
     @Override
     public BoletosPrefeitura salvar(BoletosPrefeitura boleto) {
         log.info("Iniciando o processo de salvar BoletosPrefeitura.");
+        if (boleto == null || boleto.getId() != null) {
+            throw new BusinessException("Dados inválidos para criação.");
+        }
         if (boleto.getNumeroCodigoBarras() == null || boleto.getNumeroCodigoBarras().isBlank()) {
             StringBuilder codigoBarras = new StringBuilder();
             for (int j = 0; j < 44; j++) {
@@ -46,6 +49,9 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
     @Override
     public BoletosPrefeitura atualizar(Long id, BoletosPrefeitura dadosNovos) {
         log.info("Iniciando processo de atualização do Boleto ID: {}", id);
+        if (id == null || dadosNovos == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
         BoletosPrefeitura boletoExistente = buscarPorId(id);
         if (dadosNovos.getValorBoleto() != null) {
             boletoExistente.setValorBoleto(dadosNovos.getValorBoleto());
@@ -64,9 +70,15 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
     @Override
     public BoletosPrefeitura buscarPorId(Long id) {
         log.info("Buscando BoletosPrefeitura ID: {}", id);
-        return boletoRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(
-                        "Boleto não encontrado no banco de dados."));
+        if (id == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        BoletosPrefeitura boleto = boletoRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+        if (Boolean.FALSE.equals(boleto.getAtivo())) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        return boleto;
     }
 
     // Busca por ativo

@@ -35,6 +35,9 @@ public class ImovelService implements ImovelIService {
     @Override
     public Imovel salvar(Imovel imovel) {
         log.info("Iniciando o processo de salvar Imovel.");
+        if (imovel == null || imovel.getId() != null) {
+            throw new BusinessException("Dados inválidos para criação.");
+        }
         validarImovel(imovel);
 
         // Verifica unicidade da inscrição imobiliária
@@ -56,6 +59,9 @@ public class ImovelService implements ImovelIService {
     @Override
     public Imovel atualizar(Long id, Imovel dadosNovos) {
         log.info("Iniciando processo de atualização de Imovel para o ID: {}", id);
+        if (id == null || dadosNovos == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
 
         Imovel imovelExistente = buscarPorId(id);
 
@@ -106,8 +112,15 @@ public class ImovelService implements ImovelIService {
     public Imovel buscarPorId(Long id) {
         log.info("Buscando Imovel de ID: {}.", id);
 
-        return imovelRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Imóvel não encontrado no banco de dados."));
+        if (id == null) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        Imovel imovel = imovelRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+        if (Boolean.FALSE.equals(imovel.getAtivo())) {
+            throw new BusinessException("Recurso não encontrado.");
+        }
+        return imovel;
     }
 
 
