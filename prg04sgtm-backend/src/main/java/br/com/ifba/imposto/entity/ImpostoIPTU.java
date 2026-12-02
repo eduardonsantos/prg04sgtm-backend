@@ -6,9 +6,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.io.Serializable;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * Entidade que representa o Imposto IPTU com suas alíquotas de cálculo.
@@ -17,10 +18,11 @@ import lombok.NoArgsConstructor;
  */
 @Entity
 @Table(name = "tb_imposto_iptu")
-@Data
+@Getter
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
+@Setter
 public class ImpostoIPTU extends Imposto implements Serializable {
 
     @Column(nullable = false)

@@ -5,8 +5,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import java.io.Serializable;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * Entidade base mapeada para todas as entidades do sistema.
@@ -15,8 +16,9 @@ import lombok.NoArgsConstructor;
  * @author eduar
  */
 @MappedSuperclass
-@Data
+@Getter
 @NoArgsConstructor
+@Setter
 public abstract class PersistenceEntity implements Serializable {
 
     @Id

@@ -16,9 +16,10 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * Entidade que representa um Lançamento de Imposto sobre um Imóvel.
@@ -27,10 +28,11 @@ import lombok.NoArgsConstructor;
  */
 @Entity
 @Table(name = "tb_lancamento_imposto")
-@Data
+@Getter
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
+@Setter
 public class LancamentoImposto extends PersistenceEntity implements Serializable {
 
     @Column(nullable = false)

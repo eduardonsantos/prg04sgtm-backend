@@ -101,7 +101,7 @@ public class BoletosPrefeituraController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> atualizar(@Valid @RequestBody BoletosPrefeituraPutRequestDto dto) {
         BoletosPrefeitura entity = objectMapperUtil.map(dto, BoletosPrefeitura.class);
-        boletoService.atualizar(dto.id(), entity);
+        boletoService.atualizar(dto.getId(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
@@ -132,7 +132,7 @@ public class BoletosPrefeituraController {
      */
     @PatchMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BoletosPrefeituraResponseDto> atualizarStatus(@PathVariable Long id, @Valid @RequestBody BoletoStatusRequestDto dto) {
-        BoletosPrefeitura atualizado = boletoService.atualizarStatus(id, dto.status());
+        BoletosPrefeitura atualizado = boletoService.atualizarStatus(id, dto.getStatus());
         return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(atualizado, BoletosPrefeituraResponseDto.class));
     }
 }

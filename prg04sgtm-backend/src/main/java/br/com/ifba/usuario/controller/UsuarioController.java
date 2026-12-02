@@ -95,7 +95,7 @@ public class UsuarioController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> update(@Valid @RequestBody UsuarioPutRequestDto dto) {
         Usuario entity = objectMapperUtil.map(dto, Usuario.class);
-        usuarioService.atualizar(dto.id(), entity);
+        usuarioService.atualizar(dto.getId(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
@@ -125,7 +125,7 @@ public class UsuarioController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<UsuarioResponseDto> login(@Valid @RequestBody LoginRequestDto dto) {
-        Usuario autenticado = usuarioService.autenticar(dto.login(), dto.senha());
+        Usuario autenticado = usuarioService.autenticar(dto.getLogin(), dto.getSenha());
         return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(autenticado, UsuarioResponseDto.class));
     }
 }

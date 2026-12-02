@@ -1,25 +1,48 @@
 package br.com.ifba.boleto.dto;
 
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDate;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
- * DTO record de resposta para Boleto da Prefeitura.
+ * DTO de resposta para Boleto da Prefeitura.
  */
-public record BoletosPrefeituraResponseDto(
-    Long id,
-    String numeroCodigoBarras,
-    Double valorBoleto,
-    LocalDate dataVencimento,
-    String status,
-    Boolean ativo,
-    Long lancamentoId
-) {
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class BoletosPrefeituraResponseDto {
+
+    @JsonProperty(value = "id")
+    private Long id;
+
+    @JsonProperty(value = "numeroCodigoBarras")
+    private String numeroCodigoBarras;
+
+    @JsonProperty(value = "valorBoleto")
+    private Double valorBoleto;
+
+    @JsonProperty(value = "dataVencimento")
+    private LocalDate dataVencimento;
+
+    @JsonProperty(value = "status")
+    private String status;
+
+    @JsonProperty(value = "ativo")
+    private Boolean ativo;
+
+    @JsonProperty(value = "lancamentoId")
+    private Long lancamentoId;
+
     public static BoletosPrefeituraResponseDto deEntidade(BoletosPrefeitura boleto) {
         if (boleto == null) {
             return null;
         }
-        Long lancamentoId = (boleto.getLancamentoImposto() != null) ? boleto.getLancamentoImposto().getId() : null;
+        Long idLancamento = boleto.getLancamentoImposto() != null
+            ? boleto.getLancamentoImposto().getId()
+            : null;
         return new BoletosPrefeituraResponseDto(
             boleto.getId(),
             boleto.getNumeroCodigoBarras(),
@@ -27,7 +50,7 @@ public record BoletosPrefeituraResponseDto(
             boleto.getDataVencimento(),
             boleto.getStatus(),
             boleto.getAtivo(),
-            lancamentoId
+            idLancamento
         );
     }
 }

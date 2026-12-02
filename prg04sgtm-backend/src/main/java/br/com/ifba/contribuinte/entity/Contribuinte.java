@@ -14,9 +14,10 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * Entidade que representa um Contribuinte cadastrado na prefeitura.
@@ -25,10 +26,11 @@ import lombok.NoArgsConstructor;
  */
 @Entity
 @Table(name = "tb_contribuinte")
-@Data
+@Getter
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
+@Setter
 public class Contribuinte extends PersistenceEntity implements Serializable {
 
     @Column(nullable = false)

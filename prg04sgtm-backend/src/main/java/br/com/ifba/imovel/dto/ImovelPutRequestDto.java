@@ -3,36 +3,51 @@ package br.com.ifba.imovel.dto;
 import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.endereco.dto.EnderecoDto;
 import br.com.ifba.imovel.entity.Imovel;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-public record ImovelPutRequestDto(
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class ImovelPutRequestDto {
+
     @NotNull(message = "O ID é obrigatório para atualização.")
-    Long id,
+    @JsonProperty(value = "id")
+    private Long id;
 
     @NotBlank(message = "A inscrição imobiliária é obrigatória")
-    String inscricaoImobiliaria,
+    @JsonProperty(value = "inscricaoImobiliaria")
+    private String inscricaoImobiliaria;
 
     @NotNull(message = "A área do terreno é obrigatória")
     @Positive(message = "A área do terreno deve ser maior que zero")
-    Double areaTerreno,
+    @JsonProperty(value = "areaTerreno")
+    private Double areaTerreno;
 
     @NotNull(message = "A área construída é obrigatória")
-    Double areaConstruida,
+    @JsonProperty(value = "areaConstruida")
+    private Double areaConstruida;
 
     @NotNull(message = "O valor venal é obrigatório")
     @Positive(message = "O valor venal deve ser maior que zero")
-    Double valorVenal,
+    @JsonProperty(value = "valorVenal")
+    private Double valorVenal;
 
     @NotNull(message = "O ID do contribuinte proprietário é obrigatório")
-    Long contribuinteId,
+    @JsonProperty(value = "contribuinteId")
+    private Long contribuinteId;
 
     @NotNull(message = "Os dados de endereço do imóvel são obrigatórios")
     @Valid
-    EnderecoDto endereco
-) {
+    @JsonProperty(value = "endereco")
+    private EnderecoDto endereco;
+
     public Imovel paraEntidade() {
         Imovel imovel = new Imovel();
         imovel.setInscricaoImobiliaria(this.inscricaoImobiliaria);
@@ -41,9 +56,9 @@ public record ImovelPutRequestDto(
         imovel.setValorVenal(this.valorVenal);
         imovel.setAtivo(true);
         if (this.contribuinteId != null) {
-            Contribuinte c = new Contribuinte();
-            c.setId(this.contribuinteId);
-            imovel.setContribuinte(c);
+            Contribuinte contribuinte = new Contribuinte();
+            contribuinte.setId(this.contribuinteId);
+            imovel.setContribuinte(contribuinte);
         }
         if (this.endereco != null) {
             imovel.setEndereco(this.endereco.paraEntidade());

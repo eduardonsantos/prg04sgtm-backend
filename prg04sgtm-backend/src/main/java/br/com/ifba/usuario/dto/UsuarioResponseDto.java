@@ -1,17 +1,34 @@
 package br.com.ifba.usuario.dto;
 
 import br.com.ifba.usuario.entity.Usuario;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
- * DTO record de resposta para Usuário (sem expor a senha por segurança).
+ * DTO de resposta para Usuário (sem expor a senha por segurança).
  */
-public record UsuarioResponseDto(
-    Long id,
-    String nome,
-    String login,
-    String nivelAcesso,
-    Boolean ativo
-) {
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class UsuarioResponseDto {
+
+    @JsonProperty(value = "id")
+    private Long id;
+
+    @JsonProperty(value = "nome")
+    private String nome;
+
+    @JsonProperty(value = "login")
+    private String login;
+
+    @JsonProperty(value = "nivelAcesso")
+    private String nivelAcesso;
+
+    @JsonProperty(value = "ativo")
+    private Boolean ativo;
+
     public static UsuarioResponseDto deEntidade(Usuario usuario) {
         if (usuario == null) {
             return null;

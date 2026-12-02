@@ -9,9 +9,10 @@ import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
 import java.io.Serializable;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * Entidade abstrata que representa um Imposto cadastrado na prefeitura.
@@ -22,10 +23,11 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "tb_imposto")
 @Inheritance(strategy = InheritanceType.JOINED)
-@Data
+@Getter
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
+@Setter
 public abstract class Imposto extends PersistenceEntity implements Serializable {
 
     @Column(nullable = false)

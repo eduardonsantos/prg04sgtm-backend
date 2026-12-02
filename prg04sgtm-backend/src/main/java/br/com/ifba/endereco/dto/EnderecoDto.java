@@ -1,36 +1,51 @@
 package br.com.ifba.endereco.dto;
 
 import br.com.ifba.endereco.entity.Endereco;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
- * DTO record para transferência de dados de Endereço.
+ * DTO para transferência de dados de Endereço.
  */
-public record EnderecoDto(
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class EnderecoDto {
+
     @NotBlank(message = "O logradouro é obrigatório")
-    String logradouro,
+    @JsonProperty(value = "logradouro")
+    private String logradouro;
 
     @NotBlank(message = "O número é obrigatório")
-    String numero,
+    @JsonProperty(value = "numero")
+    private String numero;
 
-    String complemento,
+    @JsonProperty(value = "complemento")
+    private String complemento;
 
     @NotBlank(message = "O bairro é obrigatório")
-    String bairro,
+    @JsonProperty(value = "bairro")
+    private String bairro;
 
     @NotBlank(message = "A cidade é obrigatória")
-    String cidade,
+    @JsonProperty(value = "cidade")
+    private String cidade;
 
     @NotBlank(message = "O estado deve conter 2 caracteres (UF)")
     @Size(min = 2, max = 2, message = "O estado deve ter exatamente 2 caracteres")
-    String estado,
+    @JsonProperty(value = "estado")
+    private String estado;
 
     @NotBlank(message = "O CEP é obrigatório")
     @Pattern(regexp = "\\d{8}", message = "O CEP deve conter exatamente 8 dígitos numéricos")
-    String cep
-) {
+    @JsonProperty(value = "cep")
+    private String cep;
+
     public Endereco paraEntidade() {
         Endereco endereco = new Endereco();
         endereco.setLogradouro(this.logradouro);

@@ -11,9 +11,10 @@ import jakarta.persistence.Table;
 import java.io.Serializable;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * Entidade que representa um Pagamento de boleto da prefeitura.
@@ -22,10 +23,11 @@ import lombok.NoArgsConstructor;
  */
 @Entity
 @Table(name = "tb_pagamento")
-@Data
+@Getter
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
+@Setter
 public class Pagamento extends PersistenceEntity implements Serializable {
 
     @Column(nullable = false)

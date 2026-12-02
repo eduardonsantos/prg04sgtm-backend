@@ -99,7 +99,7 @@ public class PagamentoController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> atualizar(@Valid @RequestBody PagamentoPutRequestDto dto) {
         Pagamento entity = objectMapperUtil.map(dto, Pagamento.class);
-        pagamentoService.atualizar(dto.id(), entity);
+        pagamentoService.atualizar(dto.getId(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 

@@ -99,7 +99,7 @@ public class ContribuinteController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> atualizar(@Valid @RequestBody ContribuintePutRequestDto dto) {
         Contribuinte entity = objectMapperUtil.map(dto, Contribuinte.class);
-        contribuinteService.atualizar(dto.id(), entity);
+        contribuinteService.atualizar(dto.getId(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 

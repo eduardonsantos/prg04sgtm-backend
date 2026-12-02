@@ -1,32 +1,63 @@
 package br.com.ifba.lancamento.dto;
 
 import br.com.ifba.lancamento.entity.LancamentoImposto;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDate;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
- * DTO record de resposta para Lançamento de Imposto.
+ * DTO de resposta para Lançamento de Imposto.
  */
-public record LancamentoImpostoResponseDto(
-    Long id,
-    Integer ano,
-    Double valorTotalCalculado,
-    LocalDate dataLancamento,
-    Boolean ativo,
-    Long imovelId,
-    String imovelInscricao,
-    Long impostoId,
-    String impostoDescricao,
-    Integer quantidadeBoletos
-) {
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class LancamentoImpostoResponseDto {
+
+    @JsonProperty(value = "id")
+    private Long id;
+
+    @JsonProperty(value = "ano")
+    private Integer ano;
+
+    @JsonProperty(value = "valorTotalCalculado")
+    private Double valorTotalCalculado;
+
+    @JsonProperty(value = "dataLancamento")
+    private LocalDate dataLancamento;
+
+    @JsonProperty(value = "ativo")
+    private Boolean ativo;
+
+    @JsonProperty(value = "imovelId")
+    private Long imovelId;
+
+    @JsonProperty(value = "imovelInscricao")
+    private String imovelInscricao;
+
+    @JsonProperty(value = "impostoId")
+    private Long impostoId;
+
+    @JsonProperty(value = "impostoDescricao")
+    private String impostoDescricao;
+
+    @JsonProperty(value = "quantidadeBoletos")
+    private Integer quantidadeBoletos;
+
     public static LancamentoImpostoResponseDto deEntidade(LancamentoImposto lancamento) {
         if (lancamento == null) {
             return null;
         }
-        Long imovelId = (lancamento.getImovel() != null) ? lancamento.getImovel().getId() : null;
-        String imovelInscricao = (lancamento.getImovel() != null) ? lancamento.getImovel().getInscricaoImobiliaria() : null;
-        Long impostoId = (lancamento.getImposto() != null) ? lancamento.getImposto().getId() : null;
-        String impostoDescricao = (lancamento.getImposto() != null) ? lancamento.getImposto().getDescricao() : null;
-        int qtdBoletos = (lancamento.getBoletos() != null) ? lancamento.getBoletos().size() : 0;
+        Long imovelId = lancamento.getImovel() != null ? lancamento.getImovel().getId() : null;
+        String imovelInscricao = lancamento.getImovel() != null
+            ? lancamento.getImovel().getInscricaoImobiliaria()
+            : null;
+        Long impostoId = lancamento.getImposto() != null ? lancamento.getImposto().getId() : null;
+        String impostoDescricao = lancamento.getImposto() != null
+            ? lancamento.getImposto().getDescricao()
+            : null;
+        int quantidadeBoletos = lancamento.getBoletos() != null ? lancamento.getBoletos().size() : 0;
 
         return new LancamentoImpostoResponseDto(
             lancamento.getId(),
@@ -38,7 +69,7 @@ public record LancamentoImpostoResponseDto(
             imovelInscricao,
             impostoId,
             impostoDescricao,
-            qtdBoletos
+            quantidadeBoletos
         );
     }
 }

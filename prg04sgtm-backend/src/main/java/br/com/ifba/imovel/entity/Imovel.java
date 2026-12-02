@@ -12,9 +12,10 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.io.Serializable;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * Entidade que representa um Imóvel cadastrado na prefeitura.
@@ -23,10 +24,11 @@ import lombok.NoArgsConstructor;
  */
 @Entity
 @Table(name = "tb_imovel")
-@Data
+@Getter
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)
+@Setter
 public class Imovel extends PersistenceEntity implements Serializable {
 
     @Column(nullable = false, unique = true)

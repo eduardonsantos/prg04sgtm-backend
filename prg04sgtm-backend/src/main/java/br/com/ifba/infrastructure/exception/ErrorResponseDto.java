@@ -1,21 +1,40 @@
 package br.com.ifba.infrastructure.exception;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDateTime;
 import java.util.List;
-import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
- * DTO record para padronização de respostas de erro na API REST.
+ * DTO para padronização de respostas de erro na API REST.
  */
-public record ErrorResponseDto(
-    LocalDateTime timestamp,
-    int status,
-    String erro,
-    String mensagem,
-    List<String> detalhes,
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class ErrorResponseDto {
+
+    @JsonProperty(value = "timestamp")
+    private LocalDateTime timestamp;
+
+    @JsonProperty(value = "status")
+    private int status;
+
+    @JsonProperty(value = "erro")
+    private String erro;
+
+    @JsonProperty(value = "mensagem")
+    private String mensagem;
+
+    @JsonProperty(value = "detalhes")
+    private List<String> detalhes;
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    String stacktrace
-) {
+    @JsonProperty(value = "stacktrace")
+    private String stacktrace;
+
     public ErrorResponseDto(int status, String erro, String mensagem) {
         this(LocalDateTime.now(), status, erro, mensagem, List.of(), null);
     }

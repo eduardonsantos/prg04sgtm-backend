@@ -99,7 +99,7 @@ public class ImpostoController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> atualizar(@Valid @RequestBody ImpostoPutRequestDto dto) {
         Imposto entity = objectMapperUtil.map(dto, Imposto.class);
-        impostoService.atualizar(dto.id(), entity);
+        impostoService.atualizar(dto.getId(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 

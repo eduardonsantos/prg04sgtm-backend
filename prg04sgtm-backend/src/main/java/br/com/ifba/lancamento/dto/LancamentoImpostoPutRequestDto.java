@@ -3,25 +3,37 @@ package br.com.ifba.lancamento.dto;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imposto.entity.ImpostoIPTU;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-public record LancamentoImpostoPutRequestDto(
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class LancamentoImpostoPutRequestDto {
+
     @NotNull(message = "O ID é obrigatório para atualização.")
-    Long id,
+    @JsonProperty(value = "id")
+    private Long id;
 
     @NotNull(message = "O ID do imóvel é obrigatório")
-    Long imovelId,
+    @JsonProperty(value = "imovelId")
+    private Long imovelId;
 
     @NotNull(message = "O ID do imposto é obrigatório")
-    Long impostoId,
+    @JsonProperty(value = "impostoId")
+    private Long impostoId;
 
     @NotNull(message = "A quantidade de parcelas é obrigatória")
     @Min(value = 1, message = "A quantidade mínima de parcelas é 1")
     @Max(value = 12, message = "A quantidade máxima de parcelas é 12")
-    Integer quantidadeParcelas
-) {
+    @JsonProperty(value = "quantidadeParcelas")
+    private Integer quantidadeParcelas;
+
     public LancamentoImposto paraEntidade() {
         LancamentoImposto lancamento = new LancamentoImposto();
         if (this.imovelId != null) {

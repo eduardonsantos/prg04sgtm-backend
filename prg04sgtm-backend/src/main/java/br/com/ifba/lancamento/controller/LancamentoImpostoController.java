@@ -51,7 +51,7 @@ public class LancamentoImpostoController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<LancamentoImpostoResponseDto> salvar(@Valid @RequestBody LancamentoImpostoPostRequestDto dto) {
         LancamentoImposto entity = objectMapperUtil.map(dto, LancamentoImposto.class);
-        LancamentoImposto salvo = lancamentoService.salvar(entity, dto.quantidadeParcelas());
+        LancamentoImposto salvo = lancamentoService.salvar(entity, dto.getQuantidadeParcelas());
         return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, LancamentoImpostoResponseDto.class));
     }
 
@@ -99,7 +99,7 @@ public class LancamentoImpostoController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> atualizar(@Valid @RequestBody LancamentoImpostoPutRequestDto dto) {
         LancamentoImposto entity = objectMapperUtil.map(dto, LancamentoImposto.class);
-        lancamentoService.atualizar(dto.id(), entity);
+        lancamentoService.atualizar(dto.getId(), entity);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 
