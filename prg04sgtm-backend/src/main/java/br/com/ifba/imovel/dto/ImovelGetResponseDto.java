@@ -13,10 +13,7 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class ImovelResponseDto {
-
-    @JsonProperty(value = "id")
-    private Long id;
+public class ImovelGetResponseDto {
 
     @JsonProperty(value = "inscricaoImobiliaria")
     private String inscricaoImobiliaria;
@@ -42,14 +39,13 @@ public class ImovelResponseDto {
     @JsonProperty(value = "endereco")
     private EnderecoDto endereco;
 
-    public static ImovelResponseDto deEntidade(Imovel imovel) {
+    public static ImovelGetResponseDto deEntidade(Imovel imovel) {
         if (imovel == null) {
             return null;
         }
         Long contribuinteId = imovel.getContribuinte() != null ? imovel.getContribuinte().getId() : null;
         String contribuinteNome = imovel.getContribuinte() != null ? imovel.getContribuinte().getNome() : null;
-        return new ImovelResponseDto(
-            imovel.getId(),
+        return new ImovelGetResponseDto(
             imovel.getInscricaoImobiliaria(),
             imovel.getAreaTerreno(),
             imovel.getAreaConstruida(),

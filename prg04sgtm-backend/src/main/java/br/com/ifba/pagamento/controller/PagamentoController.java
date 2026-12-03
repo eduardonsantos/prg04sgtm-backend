@@ -3,7 +3,7 @@ package br.com.ifba.pagamento.controller;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.pagamento.dto.PagamentoPostRequestDto;
 import br.com.ifba.pagamento.dto.PagamentoPutRequestDto;
-import br.com.ifba.pagamento.dto.PagamentoResponseDto;
+import br.com.ifba.pagamento.dto.PagamentoGetResponseDto;
 import br.com.ifba.pagamento.entity.Pagamento;
 import br.com.ifba.pagamento.service.PagamentoIService;
 import jakarta.validation.Valid;
@@ -49,10 +49,10 @@ public class PagamentoController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<PagamentoResponseDto> salvar(@Valid @RequestBody PagamentoPostRequestDto dto) {
+    public ResponseEntity<PagamentoGetResponseDto> salvar(@Valid @RequestBody PagamentoPostRequestDto dto) {
         Pagamento solicitacao = objectMapperUtil.map(dto, Pagamento.class);
         Pagamento salvo = pagamentoService.salvar(solicitacao);
-        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, PagamentoResponseDto.class));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, PagamentoGetResponseDto.class));
     }
 
     /**
@@ -64,9 +64,9 @@ public class PagamentoController {
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<PagamentoResponseDto>> listarAtivos() {
+    public ResponseEntity<List<PagamentoGetResponseDto>> listarAtivos() {
         List<Pagamento> ativos = pagamentoService.listarAtivos();
-        List<PagamentoResponseDto> response = objectMapperUtil.mapAll(ativos, PagamentoResponseDto.class);
+        List<PagamentoGetResponseDto> response = objectMapperUtil.mapAll(ativos, PagamentoGetResponseDto.class);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
@@ -80,9 +80,9 @@ public class PagamentoController {
      * @author eduardo
      */
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<PagamentoResponseDto> buscarPorId(@PathVariable("id") Long id) {
+    public ResponseEntity<PagamentoGetResponseDto> buscarPorId(@PathVariable("id") Long id) {
         Pagamento entity = pagamentoService.buscarPorId(id);
-        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, PagamentoResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, PagamentoGetResponseDto.class));
     }
 
     /**

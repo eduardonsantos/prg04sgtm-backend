@@ -3,7 +3,7 @@ package br.com.ifba.contribuinte.controller;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.contribuinte.dto.ContribuintePostRequestDto;
 import br.com.ifba.contribuinte.dto.ContribuintePutRequestDto;
-import br.com.ifba.contribuinte.dto.ContribuinteResponseDto;
+import br.com.ifba.contribuinte.dto.ContribuinteGetResponseDto;
 import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.contribuinte.service.ContribuinteIService;
 import jakarta.validation.Valid;
@@ -49,10 +49,10 @@ public class ContribuinteController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ContribuinteResponseDto> salvar(@Valid @RequestBody ContribuintePostRequestDto dto) {
+    public ResponseEntity<ContribuinteGetResponseDto> salvar(@Valid @RequestBody ContribuintePostRequestDto dto) {
         Contribuinte entity = objectMapperUtil.map(dto, Contribuinte.class);
         Contribuinte salvo = contribuinteService.salvar(entity);
-        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ContribuinteResponseDto.class));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ContribuinteGetResponseDto.class));
     }
 
     /**
@@ -64,9 +64,9 @@ public class ContribuinteController {
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<ContribuinteResponseDto>> listarAtivos() {
+    public ResponseEntity<List<ContribuinteGetResponseDto>> listarAtivos() {
         List<Contribuinte> ativos = contribuinteService.listarAtivos();
-        List<ContribuinteResponseDto> response = objectMapperUtil.mapAll(ativos, ContribuinteResponseDto.class);
+        List<ContribuinteGetResponseDto> response = objectMapperUtil.mapAll(ativos, ContribuinteGetResponseDto.class);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
@@ -80,9 +80,9 @@ public class ContribuinteController {
      * @author eduardo
      */
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ContribuinteResponseDto> buscarPorId(@PathVariable("id") Long id) {
+    public ResponseEntity<ContribuinteGetResponseDto> buscarPorId(@PathVariable("id") Long id) {
         Contribuinte entity = contribuinteService.buscarPorId(id);
-        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, ContribuinteResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, ContribuinteGetResponseDto.class));
     }
 
     /**

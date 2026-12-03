@@ -13,10 +13,7 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class BoletosPrefeituraResponseDto {
-
-    @JsonProperty(value = "id")
-    private Long id;
+public class BoletosPrefeituraGetResponseDto {
 
     @JsonProperty(value = "numeroCodigoBarras")
     private String numeroCodigoBarras;
@@ -36,15 +33,14 @@ public class BoletosPrefeituraResponseDto {
     @JsonProperty(value = "lancamentoId")
     private Long lancamentoId;
 
-    public static BoletosPrefeituraResponseDto deEntidade(BoletosPrefeitura boleto) {
+    public static BoletosPrefeituraGetResponseDto deEntidade(BoletosPrefeitura boleto) {
         if (boleto == null) {
             return null;
         }
         Long idLancamento = boleto.getLancamentoImposto() != null
             ? boleto.getLancamentoImposto().getId()
             : null;
-        return new BoletosPrefeituraResponseDto(
-            boleto.getId(),
+        return new BoletosPrefeituraGetResponseDto(
             boleto.getNumeroCodigoBarras(),
             boleto.getValorBoleto(),
             boleto.getDataVencimento(),

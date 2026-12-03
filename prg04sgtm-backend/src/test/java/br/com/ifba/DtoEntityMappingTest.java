@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import br.com.ifba.boleto.dto.BoletosPrefeituraPostRequestDto;
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.contribuinte.dto.ContribuintePostRequestDto;
-import br.com.ifba.contribuinte.dto.ContribuinteResponseDto;
+import br.com.ifba.contribuinte.dto.ContribuinteGetResponseDto;
 import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.endereco.dto.EnderecoDto;
 import br.com.ifba.imovel.dto.ImovelPostRequestDto;
@@ -86,7 +86,7 @@ class DtoEntityMappingTest {
         contribuinte.setNome("Pessoa Teste");
         contribuinte.setEndereco(enderecoDto.paraEntidade());
 
-        EnderecoDto endereco = objectMapperUtil.map(contribuinte, ContribuinteResponseDto.class).getEndereco();
+        EnderecoDto endereco = objectMapperUtil.map(contribuinte, ContribuinteGetResponseDto.class).getEndereco();
         assertNotNull(endereco);
         assertEquals("Avenida Central", endereco.getLogradouro());
         assertEquals("40000001", endereco.getCep());

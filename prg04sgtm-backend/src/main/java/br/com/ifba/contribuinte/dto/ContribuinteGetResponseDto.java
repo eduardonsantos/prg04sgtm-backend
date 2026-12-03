@@ -13,10 +13,7 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class ContribuinteResponseDto {
-
-    @JsonProperty(value = "id")
-    private Long id;
+public class ContribuinteGetResponseDto {
 
     @JsonProperty(value = "nome")
     private String nome;
@@ -36,12 +33,11 @@ public class ContribuinteResponseDto {
     @JsonProperty(value = "endereco")
     private EnderecoDto endereco;
 
-    public static ContribuinteResponseDto deEntidade(Contribuinte entity) {
+    public static ContribuinteGetResponseDto deEntidade(Contribuinte entity) {
         if (entity == null) {
             return null;
         }
-        return new ContribuinteResponseDto(
-            entity.getId(),
+        return new ContribuinteGetResponseDto(
             entity.getNome(),
             entity.getCpfCnpj(),
             entity.getTelefone(),

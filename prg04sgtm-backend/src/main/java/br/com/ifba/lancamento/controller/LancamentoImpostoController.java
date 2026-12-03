@@ -3,7 +3,7 @@ package br.com.ifba.lancamento.controller;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.lancamento.dto.LancamentoImpostoPostRequestDto;
 import br.com.ifba.lancamento.dto.LancamentoImpostoPutRequestDto;
-import br.com.ifba.lancamento.dto.LancamentoImpostoResponseDto;
+import br.com.ifba.lancamento.dto.LancamentoImpostoGetResponseDto;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.lancamento.service.LancamentoImpostoIService;
 import jakarta.validation.Valid;
@@ -49,10 +49,10 @@ public class LancamentoImpostoController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<LancamentoImpostoResponseDto> salvar(@Valid @RequestBody LancamentoImpostoPostRequestDto dto) {
+    public ResponseEntity<LancamentoImpostoGetResponseDto> salvar(@Valid @RequestBody LancamentoImpostoPostRequestDto dto) {
         LancamentoImposto entity = objectMapperUtil.map(dto, LancamentoImposto.class);
         LancamentoImposto salvo = lancamentoService.salvar(entity, dto.getQuantidadeParcelas());
-        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, LancamentoImpostoResponseDto.class));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, LancamentoImpostoGetResponseDto.class));
     }
 
     /**
@@ -64,9 +64,9 @@ public class LancamentoImpostoController {
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<LancamentoImpostoResponseDto>> listarAtivos() {
+    public ResponseEntity<List<LancamentoImpostoGetResponseDto>> listarAtivos() {
         List<LancamentoImposto> ativos = lancamentoService.listarAtivos();
-        List<LancamentoImpostoResponseDto> response = objectMapperUtil.mapAll(ativos, LancamentoImpostoResponseDto.class);
+        List<LancamentoImpostoGetResponseDto> response = objectMapperUtil.mapAll(ativos, LancamentoImpostoGetResponseDto.class);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
@@ -80,9 +80,9 @@ public class LancamentoImpostoController {
      * @author eduardo
      */
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<LancamentoImpostoResponseDto> buscarPorId(@PathVariable("id") Long id) {
+    public ResponseEntity<LancamentoImpostoGetResponseDto> buscarPorId(@PathVariable("id") Long id) {
         LancamentoImposto entity = lancamentoService.buscarPorId(id);
-        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, LancamentoImpostoResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, LancamentoImpostoGetResponseDto.class));
     }
 
     /**

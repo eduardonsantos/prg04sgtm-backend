@@ -13,10 +13,7 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class PagamentoResponseDto {
-
-    @JsonProperty(value = "id")
-    private Long id;
+public class PagamentoGetResponseDto {
 
     @JsonProperty(value = "dataPagamento")
     private LocalDate dataPagamento;
@@ -39,7 +36,7 @@ public class PagamentoResponseDto {
     @JsonProperty(value = "usuarioNome")
     private String usuarioNome;
 
-    public static PagamentoResponseDto deEntidade(Pagamento pagamento) {
+    public static PagamentoGetResponseDto deEntidade(Pagamento pagamento) {
         if (pagamento == null) {
             return null;
         }
@@ -49,8 +46,7 @@ public class PagamentoResponseDto {
         Long usuarioId = pagamento.getUsuario() != null ? pagamento.getUsuario().getId() : null;
         String usuarioNome = pagamento.getUsuario() != null ? pagamento.getUsuario().getNome() : null;
 
-        return new PagamentoResponseDto(
-            pagamento.getId(),
+        return new PagamentoGetResponseDto(
             pagamento.getDataPagamento(),
             pagamento.getValorPago(),
             pagamento.getStatus(),

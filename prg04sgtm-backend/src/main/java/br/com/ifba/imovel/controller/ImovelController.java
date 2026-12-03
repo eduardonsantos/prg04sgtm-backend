@@ -3,7 +3,7 @@ package br.com.ifba.imovel.controller;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.imovel.dto.ImovelPostRequestDto;
 import br.com.ifba.imovel.dto.ImovelPutRequestDto;
-import br.com.ifba.imovel.dto.ImovelResponseDto;
+import br.com.ifba.imovel.dto.ImovelGetResponseDto;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imovel.service.ImovelIService;
 import jakarta.validation.Valid;
@@ -49,10 +49,10 @@ public class ImovelController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ImovelResponseDto> salvar(@Valid @RequestBody ImovelPostRequestDto dto) {
+    public ResponseEntity<ImovelGetResponseDto> salvar(@Valid @RequestBody ImovelPostRequestDto dto) {
         Imovel entity = objectMapperUtil.map(dto, Imovel.class);
         Imovel salvo = imovelService.salvar(entity);
-        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ImovelResponseDto.class));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ImovelGetResponseDto.class));
     }
 
     /**
@@ -64,9 +64,9 @@ public class ImovelController {
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<ImovelResponseDto>> listarAtivos() {
+    public ResponseEntity<List<ImovelGetResponseDto>> listarAtivos() {
         List<Imovel> ativos = imovelService.listarAtivos();
-        List<ImovelResponseDto> response = objectMapperUtil.mapAll(ativos, ImovelResponseDto.class);
+        List<ImovelGetResponseDto> response = objectMapperUtil.mapAll(ativos, ImovelGetResponseDto.class);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
@@ -80,9 +80,9 @@ public class ImovelController {
      * @author eduardo
      */
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ImovelResponseDto> buscarPorId(@PathVariable("id") Long id) {
+    public ResponseEntity<ImovelGetResponseDto> buscarPorId(@PathVariable("id") Long id) {
         Imovel entity = imovelService.buscarPorId(id);
-        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, ImovelResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, ImovelGetResponseDto.class));
     }
 
     /**

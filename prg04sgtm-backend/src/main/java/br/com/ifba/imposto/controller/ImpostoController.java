@@ -3,7 +3,7 @@ package br.com.ifba.imposto.controller;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.imposto.dto.ImpostoPostRequestDto;
 import br.com.ifba.imposto.dto.ImpostoPutRequestDto;
-import br.com.ifba.imposto.dto.ImpostoResponseDto;
+import br.com.ifba.imposto.dto.ImpostoGetResponseDto;
 import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.service.ImpostoIService;
 import jakarta.validation.Valid;
@@ -49,10 +49,10 @@ public class ImpostoController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ImpostoResponseDto> salvar(@Valid @RequestBody ImpostoPostRequestDto dto) {
+    public ResponseEntity<ImpostoGetResponseDto> salvar(@Valid @RequestBody ImpostoPostRequestDto dto) {
         Imposto entity = objectMapperUtil.map(dto, Imposto.class);
         Imposto salvo = impostoService.salvar(entity);
-        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ImpostoResponseDto.class));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, ImpostoGetResponseDto.class));
     }
 
     /**
@@ -64,9 +64,9 @@ public class ImpostoController {
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<ImpostoResponseDto>> listarAtivos() {
+    public ResponseEntity<List<ImpostoGetResponseDto>> listarAtivos() {
         List<Imposto> ativos = impostoService.listarAtivos();
-        List<ImpostoResponseDto> response = objectMapperUtil.mapAll(ativos, ImpostoResponseDto.class);
+        List<ImpostoGetResponseDto> response = objectMapperUtil.mapAll(ativos, ImpostoGetResponseDto.class);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
@@ -80,9 +80,9 @@ public class ImpostoController {
      * @author eduardo
      */
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ImpostoResponseDto> buscarPorId(@PathVariable("id") Long id) {
+    public ResponseEntity<ImpostoGetResponseDto> buscarPorId(@PathVariable("id") Long id) {
         Imposto entity = impostoService.buscarPorId(id);
-        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, ImpostoResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, ImpostoGetResponseDto.class));
     }
 
     /**
