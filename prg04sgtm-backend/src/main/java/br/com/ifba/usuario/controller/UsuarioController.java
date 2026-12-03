@@ -4,7 +4,7 @@ import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.usuario.dto.LoginRequestDto;
 import br.com.ifba.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.usuario.dto.UsuarioPutRequestDto;
-import br.com.ifba.usuario.dto.UsuarioResponseDto;
+import br.com.ifba.usuario.dto.UsuarioGetResponseDto;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.service.UsuarioIService;
 import jakarta.validation.Valid;
@@ -48,10 +48,10 @@ public class UsuarioController {
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<UsuarioResponseDto> save(@Valid @RequestBody UsuarioPostRequestDto dto) {
+    public ResponseEntity<UsuarioGetResponseDto> save(@Valid @RequestBody UsuarioPostRequestDto dto) {
         Usuario entity = objectMapperUtil.map(dto, Usuario.class);
         Usuario salvo = usuarioService.salvar(entity);
-        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, UsuarioResponseDto.class));
+        return ResponseEntity.status(HttpStatus.CREATED).body(objectMapperUtil.map(salvo, UsuarioGetResponseDto.class));
     }
 
     /**
@@ -62,9 +62,9 @@ public class UsuarioController {
      * @return ResponseEntity com status 200 OK e a lista de DTOs dos usuários ativos
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<UsuarioResponseDto>> findAll() {
+    public ResponseEntity<List<UsuarioGetResponseDto>> findAll() {
         List<Usuario> ativos = usuarioService.listarAtivos();
-        List<UsuarioResponseDto> response = objectMapperUtil.mapAll(ativos, UsuarioResponseDto.class);
+        List<UsuarioGetResponseDto> response = objectMapperUtil.mapAll(ativos, UsuarioGetResponseDto.class);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 
@@ -77,9 +77,9 @@ public class UsuarioController {
      * @return ResponseEntity com status 200 OK ou 404 Not Found se inexistente ou inativo
      */
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<UsuarioResponseDto> findById(@PathVariable("id") Long id) {
+    public ResponseEntity<UsuarioGetResponseDto> findById(@PathVariable("id") Long id) {
         Usuario entity = usuarioService.buscarPorId(id);
-        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, UsuarioResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, UsuarioGetResponseDto.class));
     }
 
     /**
@@ -124,8 +124,8 @@ public class UsuarioController {
     @PostMapping(path = "/login",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<UsuarioResponseDto> login(@Valid @RequestBody LoginRequestDto dto) {
+    public ResponseEntity<UsuarioGetResponseDto> login(@Valid @RequestBody LoginRequestDto dto) {
         Usuario autenticado = usuarioService.autenticar(dto.getLogin(), dto.getSenha());
-        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(autenticado, UsuarioResponseDto.class));
+        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(autenticado, UsuarioGetResponseDto.class));
     }
 }

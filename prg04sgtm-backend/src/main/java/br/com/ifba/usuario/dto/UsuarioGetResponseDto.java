@@ -7,15 +7,12 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * DTO de resposta para Usuário (sem expor a senha por segurança).
+ * DTO de resposta para Usuário (sem expor identificador ou senha).
  */
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class UsuarioResponseDto {
-
-    @JsonProperty(value = "id")
-    private Long id;
+public class UsuarioGetResponseDto {
 
     @JsonProperty(value = "nome")
     private String nome;
@@ -29,12 +26,11 @@ public class UsuarioResponseDto {
     @JsonProperty(value = "ativo")
     private Boolean ativo;
 
-    public static UsuarioResponseDto deEntidade(Usuario usuario) {
+    public static UsuarioGetResponseDto deEntidade(Usuario usuario) {
         if (usuario == null) {
             return null;
         }
-        return new UsuarioResponseDto(
-            usuario.getId(),
+        return new UsuarioGetResponseDto(
             usuario.getNome(),
             usuario.getLogin(),
             usuario.getNivelAcesso(),
