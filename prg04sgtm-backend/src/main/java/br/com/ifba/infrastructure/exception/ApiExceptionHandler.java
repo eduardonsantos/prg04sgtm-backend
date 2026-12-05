@@ -1,6 +1,8 @@
 package br.com.ifba.infrastructure.exception;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.beans.factory.annotation.Value;
@@ -70,15 +72,25 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             final HttpHeaders headers,
             final HttpStatusCode status,
             final WebRequest request) {
-        logger.error("Um ou mais campos da requisição são inválidos.", exception);
-        List<String> errors = exception.getBindingResult().getFieldErrors().stream()
+        List<FieldError> fieldErrors = exception.getBindingResult().getFieldErrors();
+        String fields = fieldErrors.stream()
+                .map(FieldError::getField)
+                .collect(Collectors.joining(", "));
+        String fieldsMessage = fieldErrors.stream()
                 .map(FieldError::getDefaultMessage)
-                .toList();
-        String message = "Um ou mais campos contêm valores inválidos.";
-        if (!errors.isEmpty()) {
-            message += " " + String.join(" ", errors);
-        }
-        return construirMensagemDeErro(exception, message, HttpStatus.BAD_REQUEST, request);
+                .collect(Collectors.joining(", "));
+
+        return new ResponseEntity<>(
+                ValidationExceptionDetails.builder()
+                        .timestamp(LocalDateTime.now())
+                        .status(HttpStatus.BAD_REQUEST.value())
+                        .title("Bad Request Exception, Campos Fields")
+                        .details("Cheque os campo(s) com erros")
+                        .developerMessage(exception.getClass().getName())
+                        .fields(fields)
+                        .fieldsMessage(fieldsMessage)
+                        .build(),
+                HttpStatus.BAD_REQUEST);
     }
 
     @Override
