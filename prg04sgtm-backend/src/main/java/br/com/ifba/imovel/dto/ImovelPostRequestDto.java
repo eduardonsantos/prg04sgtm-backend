@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -27,6 +28,7 @@ public class ImovelPostRequestDto {
     private Double areaTerreno;
 
     @NotNull(message = "A área construída é obrigatória")
+    @PositiveOrZero(message = "A área construída não pode ser negativa!")
     @JsonProperty(value = "areaConstruida")
     private Double areaConstruida;
 

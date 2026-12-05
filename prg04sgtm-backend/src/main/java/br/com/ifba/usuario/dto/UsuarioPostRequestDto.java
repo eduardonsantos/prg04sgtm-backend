@@ -26,6 +26,7 @@ public class UsuarioPostRequestDto {
 
     @NotBlank(message = "A senha de acesso é obrigatória")
     @Size(min = 6, message = "A senha deve ter no mínimo 6 caracteres")
+    @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d).{6,}$", message = "A senha deve conter pelo menos uma letra e um número.")
     @JsonProperty(value = "senha")
     private String senha;
 

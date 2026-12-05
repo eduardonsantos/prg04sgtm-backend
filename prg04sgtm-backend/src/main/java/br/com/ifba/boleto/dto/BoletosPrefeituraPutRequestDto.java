@@ -5,6 +5,7 @@ import br.com.ifba.lancamento.entity.LancamentoImposto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -19,6 +20,7 @@ public class BoletosPrefeituraPutRequestDto {
     @JsonProperty(value = "id")
     private Long id;
 
+    @Size(max = 44, message = "O código de barras deve ter no máximo 44 caracteres!")
     @JsonProperty(value = "numeroCodigoBarras")
     private String numeroCodigoBarras;
 

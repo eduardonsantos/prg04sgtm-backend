@@ -5,6 +5,7 @@ import br.com.ifba.lancamento.entity.LancamentoImposto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -15,6 +16,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class BoletosPrefeituraPostRequestDto {
 
+    @Size(max = 44, message = "O código de barras deve ter no máximo 44 caracteres!")
     @JsonProperty(value = "numeroCodigoBarras")
     private String numeroCodigoBarras;
 
@@ -30,6 +32,7 @@ public class BoletosPrefeituraPostRequestDto {
     @JsonProperty(value = "status")
     private String status;
 
+    @NotNull(message = "O lançamento é obrigatório!")
     @JsonProperty(value = "lancamentoId")
     private Long lancamentoId;
 
