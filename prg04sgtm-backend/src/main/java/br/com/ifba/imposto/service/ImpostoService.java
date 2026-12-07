@@ -10,10 +10,11 @@ import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.entity.ImpostoIPTU;
 import br.com.ifba.imposto.repository.ImpostoRepository;
 import br.com.ifba.infrastructure.util.StringUtil;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -77,8 +78,8 @@ public class ImpostoService implements ImpostoIService {
     }
 
     @Override
-    public List<Imposto> listarAtivos() {
-        return impostoRepository.findByAtivoTrue();
+    public Page<Imposto> findAll(Pageable pageable) {
+        return impostoRepository.findAll(pageable);
     }
 
     @Override

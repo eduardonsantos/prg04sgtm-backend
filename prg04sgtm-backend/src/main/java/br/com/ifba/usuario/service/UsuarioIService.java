@@ -5,7 +5,8 @@
 package br.com.ifba.usuario.service;
 
 import br.com.ifba.usuario.entity.Usuario;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  *
@@ -15,7 +16,7 @@ public interface UsuarioIService {
     Usuario salvar(Usuario usuario);
     Usuario atualizar(Long id, Usuario usuario);
     Usuario buscarPorId(Long id);
-    List<Usuario> listarAtivos();
+    Page<Usuario> findAll(Pageable pageable);
     void inativar(Long id);
     Usuario autenticar(String login, String senha);
 }

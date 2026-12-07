@@ -5,7 +5,8 @@
 package br.com.ifba.imposto.service;
 
 import br.com.ifba.imposto.entity.Imposto;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  *
@@ -15,6 +16,6 @@ public interface ImpostoIService {
     Imposto salvar(Imposto imposto);
     Imposto atualizar(Long id, Imposto imposto);
     Imposto buscarPorId(Long id);
-    List<Imposto> listarAtivos();
+    Page<Imposto> findAll(Pageable pageable);
     void inativar(Long id);
 }

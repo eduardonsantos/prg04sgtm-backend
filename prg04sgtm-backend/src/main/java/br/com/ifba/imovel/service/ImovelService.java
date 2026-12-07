@@ -13,6 +13,8 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -125,9 +127,9 @@ public class ImovelService implements ImovelIService {
 
 
     @Override
-    public List<Imovel> listarAtivos() {
-        log.info("Listando todos os Imóveis ativos.");
-        return imovelRepository.findByAtivoTrue();
+    public Page<Imovel> findAll(Pageable pageable) {
+        log.info("Listando todos os Imóveis.");
+        return imovelRepository.findAll(pageable);
     }
 
 

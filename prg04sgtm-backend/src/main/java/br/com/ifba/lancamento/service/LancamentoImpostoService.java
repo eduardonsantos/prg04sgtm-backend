@@ -12,6 +12,8 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -111,9 +113,9 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
 
 
     @Override
-    public List<LancamentoImposto> listarAtivos() {
-        log.info("Listando todos os LancamentoImpostos ativos.");
-        return lancamentoRepository.findByAtivoTrue();
+    public Page<LancamentoImposto> findAll(Pageable pageable) {
+        log.info("Listando todos os LancamentoImpostos.");
+        return lancamentoRepository.findAll(pageable);
     }
 
 

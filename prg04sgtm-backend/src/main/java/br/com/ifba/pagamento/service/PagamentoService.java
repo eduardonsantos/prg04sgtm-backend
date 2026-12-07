@@ -11,6 +11,8 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -147,12 +149,12 @@ public class PagamentoService implements PagamentoIService {
     }
 
     // -------------------------------------------------------------------------
-    // FIND BY ATIVO TRUE
+    // FIND ALL (paginado)
     // -------------------------------------------------------------------------
     @Override
-    public List<Pagamento> listarAtivos() {
-        log.info("Listando todos os Pagamentos ativos.");
-        return pagamentoRepository.findByAtivoTrue();
+    public Page<Pagamento> findAll(Pageable pageable) {
+        log.info("Listando todos os Pagamentos.");
+        return pagamentoRepository.findAll(pageable);
     }
 
     // -------------------------------------------------------------------------

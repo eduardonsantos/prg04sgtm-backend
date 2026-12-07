@@ -9,11 +9,12 @@ import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.util.StringUtil;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.repository.UsuarioRepository;
-import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -125,12 +126,10 @@ public class UsuarioService implements UsuarioIService {
     }
 
     @Override
-    public List<Usuario> listarAtivos() {
+    public Page<Usuario> findAll(Pageable pageable) {
         log.info("Listando todos os usuários.");
 
-        List<Usuario> usuarios = usuarioRepository.findByAtivoTrue();
-
-        return usuarios;
+        return usuarioRepository.findAll(pageable);
     }
 
     // Método para ser usado pela tela de login

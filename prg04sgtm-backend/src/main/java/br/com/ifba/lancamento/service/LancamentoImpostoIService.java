@@ -2,6 +2,8 @@ package br.com.ifba.lancamento.service;
 
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  * Contrato de negócio para as operações de LancamentoImposto.
@@ -16,7 +18,7 @@ public interface LancamentoImpostoIService {
 
     LancamentoImposto buscarPorId(Long id);
 
-    List<LancamentoImposto> listarAtivos();
+    Page<LancamentoImposto> findAll(Pageable pageable);
 
     List<LancamentoImposto> findByImovel(Long imovelId);
 

@@ -7,8 +7,9 @@ import br.com.ifba.pagamento.dto.PagamentoGetResponseDto;
 import br.com.ifba.pagamento.entity.Pagamento;
 import br.com.ifba.pagamento.service.PagamentoIService;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -56,18 +57,18 @@ public class PagamentoController {
     }
 
     /**
-     * Responsabilidade: Listar todos os pagamentos ativos registrados no sistema.
-     * Status HTTP: Retorna 200 OK com a lista de DTOs.
+     * Responsabilidade: Listar todos os pagamentos registrados no sistema de forma paginada.
+     * Status HTTP: Retorna 200 OK com a página de DTOs.
      *
-     * @apiNote Lista todos os pagamentos com status ativo.
-     * @return ResponseEntity com status 200 OK e a lista de DTOs dos pagamentos
+     * @apiNote Lista todos os pagamentos cadastrados no sistema com paginação.
+     * @param pageable parâmetros de paginação e ordenação
+     * @return ResponseEntity com status 200 OK e a página de DTOs dos pagamentos
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<PagamentoGetResponseDto>> listarAtivos() {
-        List<Pagamento> ativos = pagamentoService.listarAtivos();
-        List<PagamentoGetResponseDto> response = objectMapperUtil.mapAll(ativos, PagamentoGetResponseDto.class);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+    public ResponseEntity<Page<PagamentoGetResponseDto>> findAll(Pageable pageable) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(this.pagamentoService.findAll(pageable).map(entity -> objectMapperUtil.map(entity, PagamentoGetResponseDto.class)));
     }
 
     /**

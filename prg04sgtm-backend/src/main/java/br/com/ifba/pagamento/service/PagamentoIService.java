@@ -2,6 +2,8 @@ package br.com.ifba.pagamento.service;
 
 import br.com.ifba.pagamento.entity.Pagamento;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  * Contrato de negócio para as operações de Pagamento.
@@ -16,7 +18,7 @@ public interface PagamentoIService {
 
     Pagamento buscarPorId(Long id);
 
-    List<Pagamento> listarAtivos();
+    Page<Pagamento> findAll(Pageable pageable);
 
     List<Pagamento> listarPorUsuario(Long usuarioId);
 

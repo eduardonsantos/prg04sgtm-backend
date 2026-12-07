@@ -2,6 +2,8 @@ package br.com.ifba.imovel.service;
 
 import br.com.ifba.imovel.entity.Imovel;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  * Contrato de negócio para as operações de Imovel.
@@ -15,7 +17,7 @@ public interface ImovelIService {
 
     Imovel buscarPorId(Long id);
 
-    List<Imovel> listarAtivos();
+    Page<Imovel> findAll(Pageable pageable);
 
     List<Imovel> listarPorContribuinteAtivo(Long contribuinteId);
 

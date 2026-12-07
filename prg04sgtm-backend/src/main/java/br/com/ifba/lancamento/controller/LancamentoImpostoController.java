@@ -7,8 +7,9 @@ import br.com.ifba.lancamento.dto.LancamentoImpostoGetResponseDto;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.lancamento.service.LancamentoImpostoIService;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -56,18 +57,18 @@ public class LancamentoImpostoController {
     }
 
     /**
-     * Responsabilidade: Listar todos os lançamentos de impostos ativos.
-     * Status HTTP: Retorna 200 OK com a lista de DTOs.
+     * Responsabilidade: Listar todos os lançamentos de impostos de forma paginada.
+     * Status HTTP: Retorna 200 OK com a página de DTOs.
      *
-     * @apiNote Lista todos os lançamentos de imposto ativos.
-     * @return ResponseEntity com status 200 OK e a lista de DTOs dos lançamentos
+     * @apiNote Lista todos os lançamentos de imposto cadastrados no sistema com paginação.
+     * @param pageable parâmetros de paginação e ordenação
+     * @return ResponseEntity com status 200 OK e a página de DTOs dos lançamentos
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<LancamentoImpostoGetResponseDto>> listarAtivos() {
-        List<LancamentoImposto> ativos = lancamentoService.listarAtivos();
-        List<LancamentoImpostoGetResponseDto> response = objectMapperUtil.mapAll(ativos, LancamentoImpostoGetResponseDto.class);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+    public ResponseEntity<Page<LancamentoImpostoGetResponseDto>> findAll(Pageable pageable) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(this.lancamentoService.findAll(pageable).map(entity -> objectMapperUtil.map(entity, LancamentoImpostoGetResponseDto.class)));
     }
 
     /**

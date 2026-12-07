@@ -8,8 +8,9 @@ import br.com.ifba.boleto.dto.BoletosPrefeituraGetResponseDto;
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.boleto.service.BoletosPrefeituraIService;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -58,18 +59,18 @@ public class BoletosPrefeituraController {
     }
 
     /**
-     * Responsabilidade: Listar todos os boletos ativos gerados pela prefeitura.
-     * Status HTTP: Retorna 200 OK com a lista de DTOs.
+     * Responsabilidade: Listar todos os boletos da prefeitura de forma paginada.
+     * Status HTTP: Retorna 200 OK com a página de DTOs.
      *
-     * @apiNote Lista todos os boletos com status ativo no sistema.
-     * @return ResponseEntity com status 200 OK e a lista de DTOs dos boletos
+     * @apiNote Lista todos os boletos cadastrados no sistema com paginação.
+     * @param pageable parâmetros de paginação e ordenação
+     * @return ResponseEntity com status 200 OK e a página de DTOs dos boletos
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<BoletosPrefeituraGetResponseDto>> listarAtivos() {
-        List<BoletosPrefeitura> ativos = boletoService.listarAtivos();
-        List<BoletosPrefeituraGetResponseDto> response = objectMapperUtil.mapAll(ativos, BoletosPrefeituraGetResponseDto.class);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+    public ResponseEntity<Page<BoletosPrefeituraGetResponseDto>> findAll(Pageable pageable) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(this.boletoService.findAll(pageable).map(entity -> objectMapperUtil.map(entity, BoletosPrefeituraGetResponseDto.class)));
     }
 
     /**

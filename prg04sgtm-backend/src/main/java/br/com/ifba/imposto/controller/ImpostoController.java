@@ -7,8 +7,9 @@ import br.com.ifba.imposto.dto.ImpostoGetResponseDto;
 import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.service.ImpostoIService;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -56,18 +57,18 @@ public class ImpostoController {
     }
 
     /**
-     * Responsabilidade: Listar todos os impostos ativos configurados para tributação.
-     * Status HTTP: Retorna 200 OK com a lista de DTOs.
+     * Responsabilidade: Listar todos os impostos configurados para tributação de forma paginada.
+     * Status HTTP: Retorna 200 OK com a página de DTOs.
      *
-     * @apiNote Lista todos os impostos que estão com status ativo no sistema.
-     * @return ResponseEntity com status 200 OK e a lista de DTOs dos impostos ativos
+     * @apiNote Lista todos os impostos cadastrados no sistema com paginação.
+     * @param pageable parâmetros de paginação e ordenação
+     * @return ResponseEntity com status 200 OK e a página de DTOs dos impostos
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<ImpostoGetResponseDto>> listarAtivos() {
-        List<Imposto> ativos = impostoService.listarAtivos();
-        List<ImpostoGetResponseDto> response = objectMapperUtil.mapAll(ativos, ImpostoGetResponseDto.class);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+    public ResponseEntity<Page<ImpostoGetResponseDto>> findAll(Pageable pageable) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(this.impostoService.findAll(pageable).map(entity -> objectMapperUtil.map(entity, ImpostoGetResponseDto.class)));
     }
 
     /**

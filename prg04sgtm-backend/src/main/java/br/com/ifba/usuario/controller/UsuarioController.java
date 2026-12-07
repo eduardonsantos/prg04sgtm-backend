@@ -8,8 +8,9 @@ import br.com.ifba.usuario.dto.UsuarioGetResponseDto;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.service.UsuarioIService;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -55,17 +56,17 @@ public class UsuarioController {
     }
 
     /**
-     * Responsabilidade: Listar todos os usuários com cadastro ativo no sistema.
+     * Responsabilidade: Listar todos os usuários cadastrados no sistema de forma paginada.
      *
      * @author eduardo
-     * @apiNote Lista todos os usuários que estão com status ativo.
-     * @return ResponseEntity com status 200 OK e a lista de DTOs dos usuários ativos
+     * @apiNote Lista todos os usuários cadastrados no sistema com paginação.
+     * @param pageable parâmetros de paginação e ordenação
+     * @return ResponseEntity com status 200 OK e a página de DTOs dos usuários
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<UsuarioGetResponseDto>> findAll() {
-        List<Usuario> ativos = usuarioService.listarAtivos();
-        List<UsuarioGetResponseDto> response = objectMapperUtil.mapAll(ativos, UsuarioGetResponseDto.class);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+    public ResponseEntity<Page<UsuarioGetResponseDto>> findAll(Pageable pageable) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(this.usuarioService.findAll(pageable).map(entity -> objectMapperUtil.map(entity, UsuarioGetResponseDto.class)));
     }
 
     /**

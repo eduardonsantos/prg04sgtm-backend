@@ -6,11 +6,12 @@ import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.endereco.entity.Endereco;
 import br.com.ifba.contribuinte.repository.ContribuinteRepository;
 import br.com.ifba.infrastructure.util.StringUtil;
-import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -132,12 +133,12 @@ public class ContribuinteService implements ContribuinteIService {
     }
 
     // -------------------------------------------------------------------------
-    // LISTAR TODOS (apenas ativos)
+    // LISTAR TODOS (paginado)
     // -------------------------------------------------------------------------
     @Override
-    public List<Contribuinte> listarAtivos() {
-        log.info("Listando todos os Contribuintes ativos.");
-        return contribuinteRepository.findByAtivoTrue();
+    public Page<Contribuinte> findAll(Pageable pageable) {
+        log.info("Listando todos os Contribuintes.");
+        return contribuinteRepository.findAll(pageable);
     }
 
     // =========================================================================

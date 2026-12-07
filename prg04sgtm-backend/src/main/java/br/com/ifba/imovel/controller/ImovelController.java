@@ -7,8 +7,9 @@ import br.com.ifba.imovel.dto.ImovelGetResponseDto;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imovel.service.ImovelIService;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -56,18 +57,18 @@ public class ImovelController {
     }
 
     /**
-     * Responsabilidade: Listar todos os imóveis ativos cadastrados na prefeitura.
-     * Status HTTP: Retorna 200 OK com a lista de DTOs.
+     * Responsabilidade: Listar todos os imóveis cadastrados na prefeitura de forma paginada.
+     * Status HTTP: Retorna 200 OK com a página de DTOs.
      *
-     * @apiNote Lista todos os imóveis que estão com status ativo no sistema.
-     * @return ResponseEntity com status 200 OK e a lista de DTOs dos imóveis ativos
+     * @apiNote Lista todos os imóveis cadastrados no sistema com paginação.
+     * @param pageable parâmetros de paginação e ordenação
+     * @return ResponseEntity com status 200 OK e a página de DTOs dos imóveis
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<ImovelGetResponseDto>> listarAtivos() {
-        List<Imovel> ativos = imovelService.listarAtivos();
-        List<ImovelGetResponseDto> response = objectMapperUtil.mapAll(ativos, ImovelGetResponseDto.class);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+    public ResponseEntity<Page<ImovelGetResponseDto>> findAll(Pageable pageable) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(this.imovelService.findAll(pageable).map(entity -> objectMapperUtil.map(entity, ImovelGetResponseDto.class)));
     }
 
     /**

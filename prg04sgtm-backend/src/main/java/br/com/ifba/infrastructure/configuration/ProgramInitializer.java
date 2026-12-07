@@ -2,10 +2,10 @@ package br.com.ifba.infrastructure.configuration;
 
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.service.UsuarioIService;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,8 +21,7 @@ public class ProgramInitializer implements CommandLineRunner {
     public void run(String... args) {
         log.info("Iniciando verificação do sistema...");
 
-        List<Usuario> usuariosAtivos = usuarioService.listarAtivos();
-        if (!usuariosAtivos.isEmpty()) {
+        if (!usuarioService.findAll(Pageable.ofSize(1)).isEmpty()) {
             log.info("O banco de dados já possui usuários. Nenhuma ação necessária.");
             return;
         }

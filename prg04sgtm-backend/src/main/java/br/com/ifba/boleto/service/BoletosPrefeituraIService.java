@@ -2,6 +2,8 @@ package br.com.ifba.boleto.service;
 
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  
@@ -15,7 +17,7 @@ public interface BoletosPrefeituraIService {
 
     BoletosPrefeitura buscarPorId(Long id);
 
-    List<BoletosPrefeitura> listarAtivos();
+    Page<BoletosPrefeitura> findAll(Pageable pageable);
 
     List<BoletosPrefeitura> listarPorLancamento(Long lancamentoId);
 

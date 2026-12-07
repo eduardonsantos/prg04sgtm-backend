@@ -7,8 +7,9 @@ import br.com.ifba.contribuinte.dto.ContribuinteGetResponseDto;
 import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.contribuinte.service.ContribuinteIService;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -56,18 +57,18 @@ public class ContribuinteController {
     }
 
     /**
-     * Responsabilidade: Listar todos os contribuintes com cadastro ativo no sistema.
-     * Status HTTP: Retorna 200 OK com a lista de DTOs.
+     * Responsabilidade: Listar todos os contribuintes cadastrados no sistema de forma paginada.
+     * Status HTTP: Retorna 200 OK com a página de DTOs.
      *
-     * @apiNote Lista todos os contribuintes que estão com status ativo no sistema.
-     * @return ResponseEntity com status 200 OK e a lista de DTOs dos contribuintes ativos
+     * @apiNote Lista todos os contribuintes cadastrados no sistema com paginação.
+     * @param pageable parâmetros de paginação e ordenação
+     * @return ResponseEntity com status 200 OK e a página de DTOs dos contribuintes
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<List<ContribuinteGetResponseDto>> listarAtivos() {
-        List<Contribuinte> ativos = contribuinteService.listarAtivos();
-        List<ContribuinteGetResponseDto> response = objectMapperUtil.mapAll(ativos, ContribuinteGetResponseDto.class);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+    public ResponseEntity<Page<ContribuinteGetResponseDto>> findAll(Pageable pageable) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(this.contribuinteService.findAll(pageable).map(entity -> objectMapperUtil.map(entity, ContribuinteGetResponseDto.class)));
     }
 
     /**
