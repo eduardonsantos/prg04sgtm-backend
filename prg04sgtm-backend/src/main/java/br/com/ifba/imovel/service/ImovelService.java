@@ -128,8 +128,8 @@ public class ImovelService implements ImovelIService {
 
     @Override
     public Page<Imovel> findAll(Pageable pageable) {
-        log.info("Listando todos os Imóveis.");
-        return imovelRepository.findAll(pageable);
+        log.info("Listando todos os Imóveis ativos.");
+        return imovelRepository.findByAtivoTrue(pageable);
     }
 
 

@@ -153,8 +153,8 @@ public class PagamentoService implements PagamentoIService {
     // -------------------------------------------------------------------------
     @Override
     public Page<Pagamento> findAll(Pageable pageable) {
-        log.info("Listando todos os Pagamentos.");
-        return pagamentoRepository.findAll(pageable);
+        log.info("Listando todos os Pagamentos ativos.");
+        return pagamentoRepository.findByAtivoTrue(pageable);
     }
 
     // -------------------------------------------------------------------------

@@ -114,8 +114,8 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
 
     @Override
     public Page<LancamentoImposto> findAll(Pageable pageable) {
-        log.info("Listando todos os LancamentoImpostos.");
-        return lancamentoRepository.findAll(pageable);
+        log.info("Listando todos os LancamentoImpostos ativos.");
+        return lancamentoRepository.findByAtivoTrue(pageable);
     }
 
 

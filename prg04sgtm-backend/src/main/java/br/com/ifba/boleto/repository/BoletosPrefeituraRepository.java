@@ -3,6 +3,8 @@ package br.com.ifba.boleto.repository;
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -17,6 +19,9 @@ public interface BoletosPrefeituraRepository extends JpaRepository<BoletosPrefei
 
     /** Retorna todos os boletos não inativados (soft-delete). */
     List<BoletosPrefeitura> findByAtivoTrue();
+
+    /** Retorna os boletos ativos de forma paginada. */
+    Page<BoletosPrefeitura> findByAtivoTrue(Pageable pageable);
 
     /** Retorna todos os boletos gerados por um lançamento específico. */
     List<BoletosPrefeitura> findByLancamentoImpostoId(Long lancamentoId);

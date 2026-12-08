@@ -6,6 +6,8 @@ package br.com.ifba.imposto.repository;
 
 import br.com.ifba.imposto.entity.Imposto;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -17,6 +19,8 @@ import org.springframework.stereotype.Repository;
 public interface ImpostoRepository extends JpaRepository<Imposto, Long> {
     
     List<Imposto> findByAtivoTrue();
+
+    Page<Imposto> findByAtivoTrue(Pageable pageable);
     
     // Busca impostos ativos por ano de exercício
     List<Imposto> findByAnoExercicioAndAtivoTrue(Integer anoExercicio);

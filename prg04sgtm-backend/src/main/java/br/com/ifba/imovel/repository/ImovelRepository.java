@@ -3,6 +3,8 @@ package br.com.ifba.imovel.repository;
 import br.com.ifba.imovel.entity.Imovel;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -18,6 +20,9 @@ public interface ImovelRepository extends JpaRepository<Imovel, Long> {
 
     // Lista apenas imóveis ativos
     List<Imovel> findByAtivoTrue();
+
+    // Lista apenas imóveis ativos de forma paginada
+    Page<Imovel> findByAtivoTrue(Pageable pageable);
 
     // Lista todos os imóveis ativos de um contribuinte específico
     List<Imovel> findByContribuinteIdAndAtivoTrue(Long contribuinteId);

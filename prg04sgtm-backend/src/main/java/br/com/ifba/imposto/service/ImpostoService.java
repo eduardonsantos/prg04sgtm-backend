@@ -79,7 +79,7 @@ public class ImpostoService implements ImpostoIService {
 
     @Override
     public Page<Imposto> findAll(Pageable pageable) {
-        return impostoRepository.findAll(pageable);
+        return impostoRepository.findByAtivoTrue(pageable);
     }
 
     @Override

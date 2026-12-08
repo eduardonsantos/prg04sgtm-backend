@@ -86,8 +86,8 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
     // Busca paginada
     @Override
     public Page<BoletosPrefeitura> findAll(Pageable pageable) {
-        log.info("Listando todos os Boletos.");
-        return boletoRepository.findAll(pageable);
+        log.info("Listando todos os Boletos ativos.");
+        return boletoRepository.findByAtivoTrue(pageable);
     }
 
     //busca por lancamento

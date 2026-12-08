@@ -2,6 +2,8 @@ package br.com.ifba.pagamento.repository;
 
 import br.com.ifba.pagamento.entity.Pagamento;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -16,6 +18,9 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
 
     /** Retorna apenas os pagamentos não estornados (soft-delete). */
     List<Pagamento> findByAtivoTrue();
+
+    /** Retorna apenas os pagamentos ativos de forma paginada. */
+    Page<Pagamento> findByAtivoTrue(Pageable pageable);
 
     /** Retorna os pagamentos ativos registrados por um usuário específico. */
     List<Pagamento> findByUsuarioIdAndAtivoTrue(Long usuarioId);

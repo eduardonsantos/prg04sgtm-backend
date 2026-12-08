@@ -2,6 +2,8 @@ package br.com.ifba.lancamento.repository;
 
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -16,6 +18,9 @@ public interface LancamentoImpostoRepository extends JpaRepository<LancamentoImp
 
     /** Retorna apenas os lançamentos não inativados (soft-delete). */
     List<LancamentoImposto> findByAtivoTrue();
+
+    /** Retorna apenas os lançamentos ativos de forma paginada. */
+    Page<LancamentoImposto> findByAtivoTrue(Pageable pageable);
 
     /** Retorna os lançamentos ativos de um imóvel específico. */
     List<LancamentoImposto> findByImovelIdAndAtivoTrue(Long imovelId);

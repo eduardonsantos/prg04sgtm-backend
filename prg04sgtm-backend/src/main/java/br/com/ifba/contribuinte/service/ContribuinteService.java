@@ -137,8 +137,8 @@ public class ContribuinteService implements ContribuinteIService {
     // -------------------------------------------------------------------------
     @Override
     public Page<Contribuinte> findAll(Pageable pageable) {
-        log.info("Listando todos os Contribuintes.");
-        return contribuinteRepository.findAll(pageable);
+        log.info("Listando todos os Contribuintes ativos.");
+        return contribuinteRepository.findByAtivoTrue(pageable);
     }
 
     // =========================================================================

@@ -127,9 +127,9 @@ public class UsuarioService implements UsuarioIService {
 
     @Override
     public Page<Usuario> findAll(Pageable pageable) {
-        log.info("Listando todos os usuários.");
+        log.info("Listando todos os usuários ativos.");
 
-        return usuarioRepository.findAll(pageable);
+        return usuarioRepository.findByAtivoTrue(pageable);
     }
 
     // Método para ser usado pela tela de login
