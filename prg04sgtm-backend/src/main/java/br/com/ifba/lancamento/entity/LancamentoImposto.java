@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntFunction;
+import java.util.function.UnaryOperator;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.EqualsAndHashCode;
@@ -74,9 +75,15 @@ public class LancamentoImposto extends PersistenceEntity implements Serializable
     }
 
     // quantidadeParcelas número de parcelas a gerar (1–12)
+    // ajusteVencimento aplica o calendário de dias úteis às datas geradas
     public void gerarBoletosPrefeitura(Integer quantidadeParcelas,
-            IntFunction<String> geradorCodigoBarras) {
+            IntFunction<String> geradorCodigoBarras,
+            UnaryOperator<LocalDate> ajusteVencimento) {
         this.boletos.clear();
+
+        UnaryOperator<LocalDate> ajuste = ajusteVencimento != null
+                ? ajusteVencimento
+                : data -> data;
 
         BigDecimal total = this.valorTotalCalculado.setScale(2, RoundingMode.HALF_EVEN);
         BigDecimal divisor = BigDecimal.valueOf(quantidadeParcelas);
@@ -89,7 +96,8 @@ public class LancamentoImposto extends PersistenceEntity implements Serializable
             BoletosPrefeitura boleto = new BoletosPrefeitura();
             boleto.setNumeroCodigoBarras(geradorCodigoBarras.apply(i));
             boleto.setValorBoleto(i == 1 ? valorBase.add(resto) : valorBase);
-            boleto.setDataVencimento(LocalDate.now().plusMonths(i));
+            boleto.setNumeroParcela(i);
+            boleto.setDataVencimento(ajuste.apply(LocalDate.now().plusMonths(i)));
             boleto.setStatus("PENDENTE");
             boleto.setAtivo(true);
             boleto.setLancamentoImposto(this);

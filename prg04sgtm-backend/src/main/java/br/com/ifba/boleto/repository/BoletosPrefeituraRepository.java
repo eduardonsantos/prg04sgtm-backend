@@ -3,14 +3,12 @@ package br.com.ifba.boleto.repository;
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -54,10 +52,17 @@ public interface BoletosPrefeituraRepository extends JpaRepository<BoletosPrefei
     @Query("select b from BoletosPrefeitura b where b.id = :id")
     Optional<BoletosPrefeitura> findByIdForUpdate(@Param("id") Long id);
 
-    @Modifying
-    @Query("update BoletosPrefeitura b set b.status = 'VENCIDO' "
-            + "where b.ativo = true and b.status = 'PENDENTE' and b.dataVencimento < :hoje")
-    int marcarVencidos(@Param("hoje") LocalDate hoje);
+    /**
+     * Carrega com lock pessimista todos os boletos ativos de um lançamento.
+     * A ordenação por id garante uma ordem de aquisição de locks consistente
+     * entre transações concorrentes, evitando deadlock.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from BoletosPrefeitura b "
+            + "where b.lancamentoImposto.id = :lancamentoId and b.ativo = true "
+            + "order by b.id")
+    List<BoletosPrefeitura> findByLancamentoImpostoIdAndAtivoTrueForUpdate(
+            @Param("lancamentoId") Long lancamentoId);
 
     @Query("select coalesce(sum(b.valorBoleto), 0) from BoletosPrefeitura b "
             + "where b.ativo = true and b.status in ('PENDENTE', 'VENCIDO')")

@@ -1,6 +1,7 @@
 package br.com.ifba.boleto.entity;
 
 import br.com.ifba.infrastructure.entity.PersistenceEntity;
+import br.com.ifba.infrastructure.util.DiaUtil;
 import br.com.ifba.infrastructure.util.GeradorDocumentos;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import jakarta.persistence.Column;
@@ -42,6 +43,10 @@ public class BoletosPrefeitura extends PersistenceEntity implements Serializable
     @Column(nullable = false)
     private LocalDate dataVencimento;
 
+    /** Número da parcela (1..N). Nulo em registros legados. */
+    @Column(name = "numero_parcela")
+    private Integer numeroParcela;
+
     // Valores possíveis: "PENDENTE" | "PAGO" | "VENCIDO"
     @Column(nullable = false)
     private String status;
@@ -70,7 +75,7 @@ public class BoletosPrefeitura extends PersistenceEntity implements Serializable
         if (this.dataVencimento == null) {
             return false;
         }
-        return LocalDate.now().isAfter(this.dataVencimento);
+        return LocalDate.now().isAfter(DiaUtil.proximoDiaUtil(this.dataVencimento));
     }
 
     public boolean estaPago() {

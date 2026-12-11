@@ -28,6 +28,9 @@ public class BoletosPrefeituraGetResponseDto {
     @JsonProperty(value = "dataVencimento")
     private LocalDate dataVencimento;
 
+    @JsonProperty(value = "numeroParcela")
+    private Integer numeroParcela;
+
     @JsonProperty(value = "status")
     private String status;
 
@@ -49,6 +52,7 @@ public class BoletosPrefeituraGetResponseDto {
             boleto.getNumeroCodigoBarras(),
             boleto.getValorBoleto(),
             boleto.getDataVencimento(),
+            boleto.getNumeroParcela(),
             boleto.getStatus(),
             boleto.getAtivo(),
             idLancamento

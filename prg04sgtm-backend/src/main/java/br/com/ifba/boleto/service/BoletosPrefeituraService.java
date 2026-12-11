@@ -5,6 +5,7 @@ import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.boleto.repository.BoletosPrefeituraRepository;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
+import br.com.ifba.infrastructure.util.DiaUtilService;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.lancamento.repository.LancamentoImpostoRepository;
 import java.time.LocalDate;
@@ -34,6 +35,8 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
     private final CodigoBarrasService codigoBarrasService;
 
     private final BoletoValorService boletoValorService;
+
+    private final DiaUtilService diaUtilService;
 
     private static final Logger log = LoggerFactory.getLogger(BoletosPrefeituraService.class);
 
@@ -77,10 +80,14 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
             boleto.setAtivo(true);
         }
 
+        if (boleto.getNumeroParcela() == null) {
+            boleto.setNumeroParcela(boletoRepository
+                    .findByLancamentoImpostoIdAndAtivoTrue(lancamento.getId()).size() + 1);
+        }
+
         if (boleto.getNumeroCodigoBarras() == null
                 || boleto.getNumeroCodigoBarras().isBlank()) {
-            int parcela = boletoRepository
-                    .findByLancamentoImpostoIdAndAtivoTrue(lancamento.getId()).size() + 1;
+            int parcela = boleto.getNumeroParcela();
             int ano = lancamento.getAno() != null ? lancamento.getAno() : LocalDate.now().getYear();
             boleto.setNumeroCodigoBarras(codigoBarrasService.gerar(
                     lancamento.getId(),
@@ -159,13 +166,15 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
 
     @Override
     public List<BoletosPrefeitura> listarPendentes() {
-        log.info("Listando boletos com status PENDENTE.");
-        return boletoRepository.findByStatusAndAtivoTrue("PENDENTE");
+        log.info("Listando boletos com status PENDENTE e ainda dentro do prazo útil.");
+        return boletoRepository.findByStatusAndAtivoTrue("PENDENTE").stream()
+                .filter(boleto -> !boleto.verificarVencimento())
+                .toList();
     }
 
     @Override
     public ValorAtualizadoBoletoDto valorAtualizado(Long id) {
-        return boletoValorService.calcular(buscarPorId(id));
+        return boletoValorService.calcular(buscarPorId(id), LocalDate.now());
     }
 
     @Override
@@ -183,6 +192,13 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
         if ("PAGO".equals(novoStatus)) {
             throw new BusinessException(
                     "O status PAGO só pode ser definido pelo fluxo de pagamento.");
+        }
+        if ("PENDENTE".equals(novoStatus) && boleto.getDataVencimento() != null
+                && LocalDate.now().isAfter(
+                        diaUtilService.proximoDiaUtil(boleto.getDataVencimento()))) {
+            throw new BusinessException(
+                    "Não é possível reabrir como PENDENTE um boleto com vencimento "
+                    + "já ultrapassado. Mantenha o status VENCIDO.");
         }
 
         boleto.setStatus(novoStatus);

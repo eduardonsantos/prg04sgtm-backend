@@ -57,6 +57,16 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - `JwtAuthenticationFilter` normaliza `nivelAcesso` com `trim().toUpperCase()` e não autentica perfil nulo/em branco.
 - Testes de regressão em `RuntimeGuardsTest`; suíte final: 28 testes, todos passando.
 
+## Etapa 7 — Regras temporais e ordem de parcelas
+
+- `DiaUtilService`/`DiaUtil`: vencimentos prorrogados para o próximo dia útil (sábado, domingo e feriados configurados em `iptu.feriados`), aplicados na geração das parcelas, no cálculo de atraso, em `verificarVencimento()` e no job de vencimento.
+- `BoletoValorService.calcular(boleto, dataReferencia)`: multa/juros calculados na data de referência; a baixa usa o `dataPagamento` do DTO (default hoje) e a consulta usa hoje, devolvendo o status efetivo `VENCIDO` mesmo antes do job rodar.
+- `numeroParcela` em `BoletosPrefeitura` e no `BoletosPrefeituraGetResponseDto` (1..N na geração; registros legados inferidos por vencimento e id).
+- Pagamento bloqueado se houver parcela anterior em aberto; estorno bloqueado se houver parcela posterior paga (ordem inversa).
+- `PATCH /boletos/{id}/status` não reabre como `PENDENTE` boleto com vencimento útil ultrapassado; inativação de lançamento usa lock pessimista nas parcelas.
+- Job de vencimento atualiza entidades via `save`, preservando auditing (`atualizadoEm`/`atualizadoPor`) e `@Version`.
+- Testes: prorrogação em sábado/domingo/feriado, baixa com data retroativa, bloqueio de pagamento fora de ordem e de estorno fora da ordem inversa. Suíte final: 38 testes.
+
 ## O que ficou de fora (e por quê)
 
 - **Flyway/Liquibase e índices únicos parciais** (achado 11 e parte de 4/12/13): o projeto continua com `ddl-auto=update` sobre um banco já existente. Adotar migrations exigiria baseline do esquema atual e tratamento dos dados legados. A unicidade entre registros ativos foi garantida na camada de serviço com verificações e locks pessimistas.

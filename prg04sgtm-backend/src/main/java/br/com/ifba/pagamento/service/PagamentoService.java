@@ -10,7 +10,11 @@ import br.com.ifba.pagamento.entity.Pagamento;
 import br.com.ifba.pagamento.repository.PagamentoRepository;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.service.UsuarioAutenticadoProvider;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,8 +67,21 @@ public class PagamentoService implements PagamentoIService {
         log.info("Processando baixa manual. BoletoID: {}, UsuarioID: {}",
                 boletoId, operador.getId());
 
-        // Lock pessimista: serializa baixas concorrentes do mesmo boleto.
-        BoletosPrefeitura boleto = boletoRepository.findByIdForUpdate(boletoId)
+        BoletosPrefeitura referencia = boletoRepository.findById(boletoId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Boleto não encontrado no banco de dados."));
+        if (referencia.getLancamentoImposto() == null) {
+            throw new BusinessException("Boleto sem lançamento vinculado.");
+        }
+
+        // Lock pessimista em todas as parcelas do lançamento, em ordem fixa de id,
+        // serializando baixas/estornos concorrentes do mesmo lançamento.
+        List<BoletosPrefeitura> parcelas = boletoRepository
+                .findByLancamentoImpostoIdAndAtivoTrueForUpdate(
+                        referencia.getLancamentoImposto().getId());
+        BoletosPrefeitura boleto = parcelas.stream()
+                .filter(parcela -> boletoId.equals(parcela.getId()))
+                .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Boleto não encontrado no banco de dados."));
 
@@ -86,12 +103,19 @@ public class PagamentoService implements PagamentoIService {
                     + boleto.getStatus() + ".");
         }
 
+        validarOrdemPagamento(parcelas, boleto);
+
         if (pagamentoRepository.existsByBoletoPrefeituraIdAndAtivoTrue(boletoId)) {
             throw new BusinessException(
                     "Este boleto já possui um pagamento ativo registrado.");
         }
 
-        ValorAtualizadoBoletoDto valorAtualizado = boletoValorService.calcular(boleto);
+        LocalDate dataPagamento = pagamento.getDataPagamento() != null
+                ? pagamento.getDataPagamento()
+                : LocalDate.now();
+
+        ValorAtualizadoBoletoDto valorAtualizado =
+                boletoValorService.calcular(boleto, dataPagamento);
         if (pagamento.getValorPago().compareTo(valorAtualizado.getValorTotal()) != 0) {
             throw new BusinessException(
                     "Valor pago divergente. Total atualizado do boleto: R$ "
@@ -105,7 +129,7 @@ public class PagamentoService implements PagamentoIService {
                 boleto,
                 operador,
                 pagamento.getValorPago(),
-                pagamento.getDataPagamento());
+                dataPagamento);
 
         boletoRepository.save(boleto);
 
@@ -196,15 +220,87 @@ public class PagamentoService implements PagamentoIService {
             throw new BusinessException("Pagamento sem boleto vinculado.");
         }
 
-        BoletosPrefeitura boleto = boletoRepository
-                .findByIdForUpdate(pagamento.getBoletoPrefeitura().getId())
-                .orElseThrow(() -> new BusinessException(
-                        "Boleto do pagamento não encontrado."));
+        BoletosPrefeitura boletoReferencia = pagamento.getBoletoPrefeitura();
+        BoletosPrefeitura boleto;
+        if (boletoReferencia.getLancamentoImposto() != null) {
+            List<BoletosPrefeitura> parcelas = boletoRepository
+                    .findByLancamentoImpostoIdAndAtivoTrueForUpdate(
+                            boletoReferencia.getLancamentoImposto().getId());
+            boleto = parcelas.stream()
+                    .filter(parcela -> boletoReferencia.getId().equals(parcela.getId()))
+                    .findFirst()
+                    .orElseThrow(() -> new BusinessException(
+                            "Boleto do pagamento não encontrado."));
+            validarOrdemEstorno(parcelas, boleto);
+        } else {
+            boleto = boletoRepository.findByIdForUpdate(boletoReferencia.getId())
+                    .orElseThrow(() -> new BusinessException(
+                            "Boleto do pagamento não encontrado."));
+        }
 
+        pagamento.setBoletoPrefeitura(boleto);
         pagamento.estornar();
         boletoRepository.save(boleto);
         pagamentoRepository.save(pagamento);
         log.info("Pagamento ID {} estornado. Boleto ID {} reaberto como {}.",
                 id, boleto.getId(), boleto.getStatus());
+    }
+
+    /**
+     * Bloqueia a baixa se houver parcela anterior ainda em aberto.
+     */
+    private void validarOrdemPagamento(final List<BoletosPrefeitura> parcelas,
+            final BoletosPrefeitura boletoAtual) {
+        Map<Long, Integer> numeros = numerarParcelas(parcelas);
+        int parcelaAtual = numeros.get(boletoAtual.getId());
+        for (BoletosPrefeitura parcela : parcelas) {
+            int numero = numeros.get(parcela.getId());
+            if (numero < parcelaAtual
+                    && ("PENDENTE".equals(parcela.getStatus())
+                            || "VENCIDO".equals(parcela.getStatus()))) {
+                throw new BusinessException(
+                        "Existe parcela anterior em aberto (nº " + numero
+                        + "). Quite as parcelas na ordem.");
+            }
+        }
+    }
+
+    /**
+     * Bloqueia o estorno se houver parcela posterior ainda paga.
+     */
+    private void validarOrdemEstorno(final List<BoletosPrefeitura> parcelas,
+            final BoletosPrefeitura boletoAtual) {
+        Map<Long, Integer> numeros = numerarParcelas(parcelas);
+        int parcelaAtual = numeros.get(boletoAtual.getId());
+        for (BoletosPrefeitura parcela : parcelas) {
+            int numero = numeros.get(parcela.getId());
+            if (numero > parcelaAtual && "PAGO".equals(parcela.getStatus())) {
+                throw new BusinessException(
+                        "Existe parcela posterior paga (nº " + numero
+                        + "). Estorne da última parcela paga para a primeira.");
+            }
+        }
+    }
+
+    /**
+     * Numera as parcelas: usa numeroParcela quando existir e, para registros
+     * legados (nulo), infere a posição ordenando por vencimento e id.
+     */
+    private Map<Long, Integer> numerarParcelas(final List<BoletosPrefeitura> boletos) {
+        List<BoletosPrefeitura> ordenados = boletos.stream()
+                .sorted(Comparator
+                        .comparing(BoletosPrefeitura::getDataVencimento,
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(BoletosPrefeitura::getId,
+                                Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        Map<Long, Integer> numeros = new HashMap<>();
+        for (int indice = 0; indice < ordenados.size(); indice++) {
+            BoletosPrefeitura boleto = ordenados.get(indice);
+            numeros.put(boleto.getId(), boleto.getNumeroParcela() != null
+                    ? boleto.getNumeroParcela()
+                    : indice + 1);
+        }
+        return numeros;
     }
 }

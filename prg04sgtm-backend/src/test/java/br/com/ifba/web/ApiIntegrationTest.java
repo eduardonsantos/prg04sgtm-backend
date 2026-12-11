@@ -31,6 +31,8 @@ import br.com.ifba.usuario.service.UsuarioIService;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -208,6 +210,13 @@ class ApiIntegrationTest {
                         .content("{\"status\":\"PAGO\"}"))
                 .andExpect(status().isBadRequest());
 
+        // Reabrir como PENDENTE também é bloqueado após a data limite útil.
+        mockMvc.perform(patch("/boletos/{id}/status", boleto.getId())
+                        .header("Authorization", "Bearer " + tokenFiscal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PENDENTE\"}"))
+                .andExpect(status().isBadRequest());
+
         assertEquals("VENCIDO",
                 boletoRepository.findById(boleto.getId()).orElseThrow().getStatus());
 
@@ -222,6 +231,62 @@ class ApiIntegrationTest {
                                 {"id":%d,"valorBoleto":50.00,"dataVencimento":"2030-01-10"}
                                 """.formatted(boleto.getId())))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void baixaComDataPagamentoRetroativaUsaDataInformada() throws Exception {
+        BoletosPrefeitura boleto = criarBoletoVencido();
+        LocalDate dataRetroativa = boleto.getDataVencimento();
+
+        // Se os encargos fossem calculados na data atual, o valor original seria
+        // rejeitado; aceitar comprova que a data informada foi usada.
+        mockMvc.perform(post("/pagamentos/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"boletoId": %d, "valorPago": %s, "dataPagamento": "%s"}
+                                """.formatted(boleto.getId(),
+                                boleto.getValorBoleto().toPlainString(), dataRetroativa)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dataPagamento").value(dataRetroativa.toString()));
+    }
+
+    @Test
+    void bloqueiaPagamentoForaDaOrdemDasParcelas() throws Exception {
+        List<BoletosPrefeitura> parcelas = parcelasOrdenadas(criarLancamento(3));
+
+        mockMvc.perform(post("/pagamentos/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoPagamento(parcelas.get(1))))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/pagamentos/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoPagamento(parcelas.get(0))))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void bloqueiaEstornoForaDaOrdemInversa() throws Exception {
+        List<BoletosPrefeitura> parcelas = parcelasOrdenadas(criarLancamento(2));
+
+        Long pagamentoPrimeira = registrarPagamento(parcelas.get(0));
+        Long pagamentoSegunda = registrarPagamento(parcelas.get(1));
+
+        // Primeira parcela não pode ser estornada enquanto a segunda estiver paga.
+        mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoPrimeira)
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoSegunda)
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoPrimeira)
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isNoContent());
     }
 
     private String login(String login, String senha) throws Exception {
@@ -246,6 +311,15 @@ class ApiIntegrationTest {
     }
 
     private BoletosPrefeitura criarBoletoVencido() {
+        LancamentoImposto lancamento = criarLancamento(1);
+        BoletosPrefeitura boleto = boletoRepository
+                .findByLancamentoImpostoIdAndAtivoTrue(lancamento.getId()).get(0);
+        boleto.setDataVencimento(LocalDate.now().minusDays(10));
+        boleto.setStatus("VENCIDO");
+        return boletoRepository.save(boleto);
+    }
+
+    private LancamentoImposto criarLancamento(int quantidadeParcelas) {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
 
         Contribuinte contribuinte = new Contribuinte();
@@ -279,13 +353,30 @@ class ApiIntegrationTest {
         lancamento.setImovel(imovel);
         lancamento.setImposto(imposto);
         lancamento.setAtivo(true);
-        lancamento = lancamentoService.salvar(lancamento, 1);
+        return lancamentoService.salvar(lancamento, quantidadeParcelas);
+    }
 
-        BoletosPrefeitura boleto = boletoRepository
-                .findByLancamentoImpostoIdAndAtivoTrue(lancamento.getId()).get(0);
-        boleto.setDataVencimento(LocalDate.now().minusDays(10));
-        boleto.setStatus("VENCIDO");
-        return boletoRepository.save(boleto);
+    private List<BoletosPrefeitura> parcelasOrdenadas(LancamentoImposto lancamento) {
+        return boletoRepository.findByLancamentoImpostoIdAndAtivoTrue(lancamento.getId())
+                .stream()
+                .sorted(Comparator.comparing(BoletosPrefeitura::getNumeroParcela))
+                .toList();
+    }
+
+    private String corpoPagamento(BoletosPrefeitura boleto) {
+        return """
+                {"boletoId": %d, "valorPago": %s}
+                """.formatted(boleto.getId(), boleto.getValorBoleto().toPlainString());
+    }
+
+    private Long registrarPagamento(BoletosPrefeitura boleto) throws Exception {
+        String resposta = mockMvc.perform(post("/pagamentos/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoPagamento(boleto)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(resposta, "$.id")).longValue();
     }
 
     private Endereco criarEndereco() {

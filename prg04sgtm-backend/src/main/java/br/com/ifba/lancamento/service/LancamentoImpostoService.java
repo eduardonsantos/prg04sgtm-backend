@@ -7,7 +7,10 @@ import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.repository.ImpostoRepository;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imovel.repository.ImovelRepository;
+import br.com.ifba.boleto.entity.BoletosPrefeitura;
+import br.com.ifba.boleto.repository.BoletosPrefeituraRepository;
 import br.com.ifba.boleto.service.CodigoBarrasService;
+import br.com.ifba.infrastructure.util.DiaUtilService;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.lancamento.repository.LancamentoImpostoRepository;
 import java.math.BigDecimal;
@@ -38,6 +41,10 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
     private final ImpostoRepository           impostoRepository;
 
     private final CodigoBarrasService         codigoBarrasService;
+
+    private final BoletosPrefeituraRepository boletoRepository;
+
+    private final DiaUtilService              diaUtilService;
 
     @Value("${iptu.valor-m2-terreno:500.00}")
     private BigDecimal valorM2Terreno;
@@ -92,7 +99,8 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
         final int anoLancamento = salvo.getAno();
         salvo.gerarBoletosPrefeitura(quantidadeParcelas, parcela ->
                 codigoBarrasService.gerar(lancamentoId, parcela, anoLancamento,
-                        imovel.getId(), imposto.getId()));
+                        imovel.getId(), imposto.getId()),
+                diaUtilService::proximoDiaUtil);
         salvo = lancamentoRepository.save(salvo);
         log.info("LancamentoImposto ID {} salvo. Valor: R$ {}. Parcelas: {}.",
                 salvo.getId(), salvo.getValorTotalCalculado(), quantidadeParcelas);
@@ -174,9 +182,12 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
 
         LancamentoImposto lancamento = buscarPorId(id);
 
-        boolean possuiBoletoPago = lancamento.getBoletos() != null
-                && lancamento.getBoletos().stream()
-                        .anyMatch(boleto -> "PAGO".equals(boleto.getStatus()));
+        // Lock pessimista nas parcelas antes de decidir sobre a inativação.
+        List<BoletosPrefeitura> boletos = boletoRepository
+                .findByLancamentoImpostoIdAndAtivoTrueForUpdate(id);
+
+        boolean possuiBoletoPago = boletos.stream()
+                .anyMatch(boleto -> "PAGO".equals(boleto.getStatus()));
         if (possuiBoletoPago) {
             throw new BusinessException(
                     "Não é possível inativar um lançamento com boleto pago. "
