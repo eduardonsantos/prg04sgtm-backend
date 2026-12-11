@@ -188,7 +188,8 @@ public class SpringClient {
 
     private static void testarPagamento(WebClient webClient) {
         PagamentoPostRequestDto dto = new PagamentoPostRequestDto(
-                1L, new java.math.BigDecimal("100.00"), java.time.LocalDate.now());
+                1L, new java.math.BigDecimal("100.00"), java.time.LocalDate.now(),
+                "BALCAO", null);
         String postResponse = webClient.post()
                 .uri("/pagamentos/save")
                 .body(Mono.just(dto), PagamentoPostRequestDto.class)

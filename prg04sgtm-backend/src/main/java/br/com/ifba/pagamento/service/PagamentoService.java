@@ -11,6 +11,7 @@ import br.com.ifba.pagamento.repository.PagamentoRepository;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.service.UsuarioAutenticadoProvider;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -41,6 +42,11 @@ public class PagamentoService implements PagamentoIService {
 
     private final UsuarioAutenticadoProvider  usuarioAutenticadoProvider;
 
+    private static final List<String> MEIOS_PAGAMENTO = List.of(
+            "PIX", "BOLETO", "DINHEIRO", "CARTAO", "TRANSFERENCIA", "BALCAO");
+
+    private static final String MOTIVO_ESTORNO_PADRAO = "Estorno administrativo";
+
     private static final Logger log = LoggerFactory.getLogger(PagamentoService.class);
 
     // -------------------------------------------------------------------------
@@ -58,6 +64,7 @@ public class PagamentoService implements PagamentoIService {
         if (pagamento.getValorPago() == null || pagamento.getValorPago().signum() <= 0) {
             throw new BusinessException("O valor pago deve ser maior que zero.");
         }
+        normalizarMeioPagamento(pagamento);
 
         Long boletoId = pagamento.getBoletoPrefeitura().getId();
         Usuario operador = usuarioAutenticadoProvider.get();
@@ -202,6 +209,11 @@ public class PagamentoService implements PagamentoIService {
     // -------------------------------------------------------------------------
     @Override
     public void estornar(Long id) {
+        estornar(id, null);
+    }
+
+    @Override
+    public void estornar(Long id, String motivo) {
         log.info("Iniciando estorno do Pagamento ID: {}", id);
 
         if (id == null || id <= 0) {
@@ -238,12 +250,52 @@ public class PagamentoService implements PagamentoIService {
                             "Boleto do pagamento não encontrado."));
         }
 
+        String motivoNormalizado = normalizarMotivoEstorno(motivo);
+        String estornadoPor = usuarioAutenticadoProvider.get().getLogin();
+
         pagamento.setBoletoPrefeitura(boleto);
-        pagamento.estornar();
+        pagamento.estornar(motivoNormalizado, estornadoPor, LocalDateTime.now());
         boletoRepository.save(boleto);
         pagamentoRepository.save(pagamento);
-        log.info("Pagamento ID {} estornado. Boleto ID {} reaberto como {}.",
-                id, boleto.getId(), boleto.getStatus());
+        log.info("Pagamento ID {} estornado por {}. Motivo: '{}'. Boleto ID {} reaberto como {}.",
+                id, estornadoPor, motivoNormalizado, boleto.getId(), boleto.getStatus());
+    }
+
+    private void normalizarMeioPagamento(final Pagamento pagamento) {
+        String meio = pagamento.getMeioPagamento();
+        if (meio == null || meio.isBlank()) {
+            pagamento.setMeioPagamento("BALCAO");
+        } else {
+            String normalizado = meio.trim().toUpperCase();
+            if (!MEIOS_PAGAMENTO.contains(normalizado)) {
+                throw new BusinessException(
+                        "Meio de pagamento inválido. Valores aceitos: "
+                        + String.join(", ", MEIOS_PAGAMENTO) + ".");
+            }
+            pagamento.setMeioPagamento(normalizado);
+        }
+
+        String codigo = pagamento.getCodigoAutenticacao();
+        if (codigo != null) {
+            String normalizado = codigo.trim();
+            if (normalizado.length() > 100) {
+                throw new BusinessException(
+                        "O código de autenticação deve ter no máximo 100 caracteres.");
+            }
+            pagamento.setCodigoAutenticacao(normalizado.isEmpty() ? null : normalizado);
+        }
+    }
+
+    private String normalizarMotivoEstorno(final String motivo) {
+        if (motivo == null || motivo.isBlank()) {
+            return MOTIVO_ESTORNO_PADRAO;
+        }
+        String normalizado = motivo.trim();
+        if (normalizado.length() < 5) {
+            throw new BusinessException(
+                    "O motivo do estorno deve ter pelo menos 5 caracteres.");
+        }
+        return normalizado;
     }
 
     /**

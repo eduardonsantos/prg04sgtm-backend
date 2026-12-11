@@ -4,6 +4,7 @@ import br.com.ifba.pagamento.entity.Pagamento;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -40,6 +41,21 @@ public class PagamentoGetResponseDto {
     @JsonProperty(value = "usuarioNome")
     private String usuarioNome;
 
+    @JsonProperty(value = "meioPagamento")
+    private String meioPagamento;
+
+    @JsonProperty(value = "codigoAutenticacao")
+    private String codigoAutenticacao;
+
+    @JsonProperty(value = "motivoEstorno")
+    private String motivoEstorno;
+
+    @JsonProperty(value = "estornadoPor")
+    private String estornadoPor;
+
+    @JsonProperty(value = "estornadoEm")
+    private LocalDateTime estornadoEm;
+
     public static PagamentoGetResponseDto deEntidade(Pagamento pagamento) {
         if (pagamento == null) {
             return null;
@@ -58,7 +74,12 @@ public class PagamentoGetResponseDto {
             pagamento.getAtivo(),
             boletoId,
             usuarioId,
-            usuarioNome
+            usuarioNome,
+            pagamento.getMeioPagamento(),
+            pagamento.getCodigoAutenticacao(),
+            pagamento.getMotivoEstorno(),
+            pagamento.getEstornadoPor(),
+            pagamento.getEstornadoEm()
         );
     }
 }

@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -126,8 +127,9 @@ public class PagamentoController {
      */
     @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> estornar(@PathVariable("id") Long id) {
-        pagamentoService.estornar(id);
+    public ResponseEntity<Void> estornar(@PathVariable("id") Long id,
+            @RequestParam(required = false) String motivo) {
+        pagamentoService.estornar(id, motivo);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

@@ -2,6 +2,7 @@ package br.com.ifba.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -87,6 +88,8 @@ class ApiIntegrationTest {
 
     private String loginAtendente;
 
+    private String loginFiscal;
+
     private String tokenAtendente;
 
     private String tokenFiscal;
@@ -95,14 +98,15 @@ class ApiIntegrationTest {
     void setUp() throws Exception {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
         loginAtendente = "it_atend_" + sufixo;
+        loginFiscal = "it_fiscal_" + sufixo;
 
         usuarioService.salvar(criarUsuario("Atendente Teste", loginAtendente,
                 "senha123", "ATENDENTE"));
-        usuarioService.salvar(criarUsuario("Fiscal Teste", "it_fiscal_" + sufixo,
+        usuarioService.salvar(criarUsuario("Fiscal Teste", loginFiscal,
                 "senha123", "FISCAL"));
 
         tokenAtendente = login(loginAtendente, "senha123");
-        tokenFiscal = login("it_fiscal_" + sufixo, "senha123");
+        tokenFiscal = login(loginFiscal, "senha123");
     }
 
     @Test
@@ -199,9 +203,50 @@ class ApiIntegrationTest {
         assertNotEquals("PAGO",
                 boletoRepository.findById(boleto.getId()).orElseThrow().getStatus());
 
+        Pagamento estornado = pagamentoRepository.findById(pagamentoId).orElseThrow();
+        assertEquals("Estorno administrativo", estornado.getMotivoEstorno());
+        assertEquals(loginFiscal, estornado.getEstornadoPor());
+        assertNotNull(estornado.getEstornadoEm());
+
         mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoId)
                         .header("Authorization", "Bearer " + tokenFiscal))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void registraMeioPagamentoERastreiaEstorno() throws Exception {
+        BoletosPrefeitura boleto = criarBoletoVencido();
+        ValorAtualizadoBoletoDto esperado = boletoValorService.calcular(boleto);
+
+        String resposta = mockMvc.perform(post("/pagamentos/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"boletoId": %d, "valorPago": %s,
+                                 "meioPagamento": "pix", "codigoAutenticacao": "AUTH-123"}
+                                """.formatted(boleto.getId(),
+                                esperado.getValorTotal().toPlainString())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.meioPagamento").value("PIX"))
+                .andExpect(jsonPath("$.codigoAutenticacao").value("AUTH-123"))
+                .andReturn().getResponse().getContentAsString();
+        Long pagamentoId = ((Number) JsonPath.read(resposta, "$.id")).longValue();
+
+        // Motivo informado com menos de 5 caracteres é rejeitado.
+        mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoId)
+                        .param("motivo", "abc")
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoId)
+                        .param("motivo", "Pagamento duplicado")
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isNoContent());
+
+        Pagamento estornado = pagamentoRepository.findById(pagamentoId).orElseThrow();
+        assertEquals("Pagamento duplicado", estornado.getMotivoEstorno());
+        assertEquals(loginFiscal, estornado.getEstornadoPor());
+        assertNotNull(estornado.getEstornadoEm());
     }
 
     @Test

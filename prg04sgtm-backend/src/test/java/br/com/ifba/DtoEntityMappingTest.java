@@ -65,7 +65,8 @@ class DtoEntityMappingTest {
         assertEquals(9L, boleto.getLancamentoImposto().getId());
 
         Pagamento pagamento = objectMapperUtil.map(
-            new PagamentoPostRequestDto(13L, new BigDecimal("125.00"), LocalDate.now()),
+            new PagamentoPostRequestDto(13L, new BigDecimal("125.00"), LocalDate.now(),
+                "BALCAO", null),
             Pagamento.class
         );
         assertEquals(13L, pagamento.getBoletoPrefeitura().getId());

@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
@@ -32,6 +33,13 @@ public class PagamentoPostRequestDto {
     @JsonProperty(value = "dataPagamento")
     private LocalDate dataPagamento;
 
+    @JsonProperty(value = "meioPagamento")
+    private String meioPagamento;
+
+    @Size(max = 100, message = "O código de autenticação deve ter no máximo 100 caracteres")
+    @JsonProperty(value = "codigoAutenticacao")
+    private String codigoAutenticacao;
+
     public Pagamento paraEntidade() {
         Pagamento pagamento = new Pagamento();
         BoletosPrefeitura boleto = new BoletosPrefeitura();
@@ -39,6 +47,8 @@ public class PagamentoPostRequestDto {
         pagamento.setBoletoPrefeitura(boleto);
         pagamento.setValorPago(this.valorPago);
         pagamento.setDataPagamento(this.dataPagamento);
+        pagamento.setMeioPagamento(this.meioPagamento);
+        pagamento.setCodigoAutenticacao(this.codigoAutenticacao);
         return pagamento;
     }
 }

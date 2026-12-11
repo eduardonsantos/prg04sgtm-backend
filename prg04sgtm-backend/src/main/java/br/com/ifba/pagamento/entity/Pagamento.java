@@ -13,6 +13,7 @@ import jakarta.persistence.Version;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.EqualsAndHashCode;
@@ -48,6 +49,21 @@ public class Pagamento extends PersistenceEntity implements Serializable {
     @Version
     private Long version = 0L;
 
+    /** Meio de arrecadação: PIX, BOLETO, DINHEIRO, CARTAO, TRANSFERENCIA ou BALCAO. */
+    @Column(length = 20)
+    private String meioPagamento = "BALCAO";
+
+    @Column(length = 100)
+    private String codigoAutenticacao;
+
+    @Column(length = 255)
+    private String motivoEstorno;
+
+    @Column(length = 100)
+    private String estornadoPor;
+
+    private LocalDateTime estornadoEm;
+
     @ManyToOne
     @JoinColumn(name = "boleto_id", nullable = false)
     private BoletosPrefeitura boletoPrefeitura;
@@ -59,6 +75,9 @@ public class Pagamento extends PersistenceEntity implements Serializable {
         }
         if (this.version == null) {
             this.version = 0L;
+        }
+        if (this.meioPagamento == null || this.meioPagamento.isBlank()) {
+            this.meioPagamento = "BALCAO";
         }
     }
 
@@ -84,8 +103,18 @@ public class Pagamento extends PersistenceEntity implements Serializable {
      * Transição de domínio rico: estorno do pagamento e reabertura do boleto.
      */
     public void estornar() {
+        estornar(null, null, null);
+    }
+
+    /**
+     * Estorno com rastreabilidade formal (motivo, responsável e data/hora).
+     */
+    public void estornar(String motivo, String estornadoPor, LocalDateTime estornadoEm) {
         this.ativo = false;
         this.status = "ESTORNADO";
+        this.motivoEstorno = motivo;
+        this.estornadoPor = estornadoPor;
+        this.estornadoEm = estornadoEm != null ? estornadoEm : LocalDateTime.now();
         if (this.boletoPrefeitura != null) {
             this.boletoPrefeitura.estornar();
         }

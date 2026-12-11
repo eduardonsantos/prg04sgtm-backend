@@ -78,6 +78,12 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - `BoletosPrefeituraService`: criação, edição de valor e inativação bloqueadas quando rompem a soma dos boletos ativos em relação ao total do lançamento.
 - Testes: piso mínimo de parcela, cota única, troca de proprietário com débito, edição/inativação de imposto em uso e unicidade de IPTU por imóvel/ano. Suíte final: 43 testes.
 
+## Etapa 9 — Rastreabilidade de pagamento e estorno
+
+- `Pagamento` e `PagamentoPostRequestDto` receberam `meioPagamento` (PIX, BOLETO, DINHEIRO, CARTAO, TRANSFERENCIA ou BALCAO; default `BALCAO`) e `codigoAutenticacao` (opcional, até 100 caracteres), expostos no `PagamentoGetResponseDto` sem remover campos existentes.
+- Estorno com rastreabilidade formal: `motivoEstorno`, `estornadoPor` (login do usuário autenticado) e `estornadoEm`; `DELETE /pagamentos/delete/{id}` aceita `?motivo=`, usa `"Estorno administrativo"` como default e rejeita motivos informados com menos de 5 caracteres.
+- Teste de integração valida a gravação do meio de pagamento e a persistência da trilha de estorno; suíte final: 44 testes.
+
 ## O que ficou de fora (e por quê)
 
 - **Flyway/Liquibase e índices únicos parciais** (achado 11 e parte de 4/12/13): o projeto continua com `ddl-auto=update` sobre um banco já existente. Adotar migrations exigiria baseline do esquema atual e tratamento dos dados legados. A unicidade entre registros ativos foi garantida na camada de serviço com verificações e locks pessimistas.

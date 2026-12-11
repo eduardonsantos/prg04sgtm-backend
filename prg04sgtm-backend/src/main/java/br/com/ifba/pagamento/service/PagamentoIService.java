@@ -23,4 +23,6 @@ public interface PagamentoIService {
     List<Pagamento> listarPorUsuario(Long usuarioId);
 
     void estornar(Long id);
+
+    void estornar(Long id, String motivo);
 }
