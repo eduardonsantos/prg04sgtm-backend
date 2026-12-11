@@ -15,6 +15,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class ContribuinteGetResponseDto {
 
+    @JsonProperty(value = "id")
+    private Long id;
+
     @JsonProperty(value = "nome")
     private String nome;
 
@@ -38,6 +41,7 @@ public class ContribuinteGetResponseDto {
             return null;
         }
         return new ContribuinteGetResponseDto(
+            entity.getId(),
             entity.getNome(),
             entity.getCpfCnpj(),
             entity.getTelefone(),

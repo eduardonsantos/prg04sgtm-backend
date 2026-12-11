@@ -1,0 +1,301 @@
+package br.com.ifba.web;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import br.com.ifba.boleto.dto.ValorAtualizadoBoletoDto;
+import br.com.ifba.boleto.entity.BoletosPrefeitura;
+import br.com.ifba.boleto.repository.BoletosPrefeituraRepository;
+import br.com.ifba.boleto.service.BoletoValorService;
+import br.com.ifba.contribuinte.entity.Contribuinte;
+import br.com.ifba.contribuinte.service.ContribuinteIService;
+import br.com.ifba.endereco.entity.Endereco;
+import br.com.ifba.imovel.entity.Imovel;
+import br.com.ifba.imovel.service.ImovelIService;
+import br.com.ifba.imposto.entity.ImpostoIPTU;
+import br.com.ifba.imposto.service.ImpostoIService;
+import br.com.ifba.lancamento.entity.LancamentoImposto;
+import br.com.ifba.lancamento.service.LancamentoImpostoIService;
+import br.com.ifba.pagamento.entity.Pagamento;
+import br.com.ifba.pagamento.repository.PagamentoRepository;
+import br.com.ifba.usuario.entity.Usuario;
+import br.com.ifba.usuario.service.UsuarioIService;
+import com.jayway.jsonpath.JsonPath;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Testes de integração da camada web (segurança, pagamento, estorno e status).
+ * A transação é revertida ao final de cada teste.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class ApiIntegrationTest {
+
+    private static final String CPF_VALIDO = "52998224725";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UsuarioIService usuarioService;
+
+    @Autowired
+    private ContribuinteIService contribuinteService;
+
+    @Autowired
+    private ImovelIService imovelService;
+
+    @Autowired
+    private ImpostoIService impostoService;
+
+    @Autowired
+    private LancamentoImpostoIService lancamentoService;
+
+    @Autowired
+    private BoletosPrefeituraRepository boletoRepository;
+
+    @Autowired
+    private PagamentoRepository pagamentoRepository;
+
+    @Autowired
+    private BoletoValorService boletoValorService;
+
+    private String loginAtendente;
+
+    private String tokenAtendente;
+
+    private String tokenFiscal;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        loginAtendente = "it_atend_" + sufixo;
+
+        usuarioService.salvar(criarUsuario("Atendente Teste", loginAtendente,
+                "senha123", "ATENDENTE"));
+        usuarioService.salvar(criarUsuario("Fiscal Teste", "it_fiscal_" + sufixo,
+                "senha123", "FISCAL"));
+
+        tokenAtendente = login(loginAtendente, "senha123");
+        tokenFiscal = login("it_fiscal_" + sufixo, "senha123");
+    }
+
+    @Test
+    void endpointsExigemTokenEUsamJsonPadronizado() throws Exception {
+        mockMvc.perform(get("/imoveis/findall"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    @Test
+    void loginDevolveTokenSemExporSenhaEBloqueiaPerfilSemPermissao() throws Exception {
+        mockMvc.perform(post("/usuarios/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"%s","senha":"senha123"}
+                                """.formatted(loginAtendente)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.nome").value("Atendente Teste"))
+                .andExpect(jsonPath("$.nivelAcesso").value("ATENDENTE"))
+                .andExpect(jsonPath("$.senha").doesNotExist());
+
+        mockMvc.perform(post("/usuarios/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"%s","senha":"errada123"}
+                                """.formatted(loginAtendente)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        // ATENDENTE não administra usuários.
+        mockMvc.perform(get("/usuarios/findall")
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    void pagaBoletoVencidoComJurosEMultaBloqueiaDuplicadoEEstorna() throws Exception {
+        BoletosPrefeitura boleto = criarBoletoVencido();
+        ValorAtualizadoBoletoDto esperado = boletoValorService.calcular(boleto);
+
+        assertTrue(esperado.getDiasAtraso() > 0);
+        assertEquals(0, new BigDecimal("100.00").compareTo(esperado.getValorOriginal()));
+        assertEquals(0, new BigDecimal("2.00").compareTo(esperado.getMulta()));
+        assertTrue(esperado.getJuros().signum() > 0);
+
+        String respostaValor = mockMvc.perform(
+                        get("/boletos/{id}/valor-atualizado", boleto.getId())
+                                .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.diasAtraso").value(esperado.getDiasAtraso()))
+                .andReturn().getResponse().getContentAsString();
+        BigDecimal totalRetornado = new BigDecimal(
+                JsonPath.read(respostaValor, "$.valorTotal").toString());
+        assertEquals(0, esperado.getValorTotal().compareTo(totalRetornado));
+
+        String corpoPagamento = """
+                {"boletoId": %d, "valorPago": %s}
+                """.formatted(boleto.getId(), esperado.getValorTotal().toPlainString());
+
+        String respostaPagamento = mockMvc.perform(post("/pagamentos/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoPagamento))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Long pagamentoId = ((Number) JsonPath.read(respostaPagamento, "$.id")).longValue();
+
+        assertEquals("PAGO",
+                boletoRepository.findById(boleto.getId()).orElseThrow().getStatus());
+        Pagamento pagamento = pagamentoRepository.findById(pagamentoId).orElseThrow();
+        assertEquals(0, esperado.getValorTotal().compareTo(pagamento.getValorPago()));
+
+        // Pagamento duplicado é bloqueado.
+        mockMvc.perform(post("/pagamentos/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoPagamento))
+                .andExpect(status().isBadRequest());
+
+        // Quem registra pagamento não pode estornar.
+        mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoId)
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isForbidden());
+
+        // FISCAL pode estornar uma única vez.
+        mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoId)
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isNoContent());
+
+        assertNotEquals("PAGO",
+                boletoRepository.findById(boleto.getId()).orElseThrow().getStatus());
+
+        mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoId)
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void bloqueiaStatusPagoViaPatchEEdicaoDeBoletoPago() throws Exception {
+        BoletosPrefeitura boleto = criarBoletoVencido();
+
+        mockMvc.perform(patch("/boletos/{id}/status", boleto.getId())
+                        .header("Authorization", "Bearer " + tokenFiscal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PAGO\"}"))
+                .andExpect(status().isBadRequest());
+
+        assertEquals("VENCIDO",
+                boletoRepository.findById(boleto.getId()).orElseThrow().getStatus());
+
+        BoletosPrefeitura pago = boletoRepository.findById(boleto.getId()).orElseThrow();
+        pago.setStatus("PAGO");
+        boletoRepository.save(pago);
+
+        mockMvc.perform(put("/boletos/update")
+                        .header("Authorization", "Bearer " + tokenFiscal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"id":%d,"valorBoleto":50.00,"dataVencimento":"2030-01-10"}
+                                """.formatted(boleto.getId())))
+                .andExpect(status().isBadRequest());
+    }
+
+    private String login(String login, String senha) throws Exception {
+        String resposta = mockMvc.perform(post("/usuarios/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"%s","senha":"%s"}
+                                """.formatted(login, senha)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(resposta, "$.token");
+    }
+
+    private Usuario criarUsuario(String nome, String login, String senha, String nivel) {
+        Usuario usuario = new Usuario();
+        usuario.setNome(nome);
+        usuario.setLogin(login);
+        usuario.setSenha(senha);
+        usuario.setNivelAcesso(nivel);
+        usuario.setAtivo(true);
+        return usuario;
+    }
+
+    private BoletosPrefeitura criarBoletoVencido() {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+
+        Contribuinte contribuinte = new Contribuinte();
+        contribuinte.setNome("Contribuinte Teste");
+        contribuinte.setCpfCnpj(CPF_VALIDO);
+        contribuinte.setTelefone("71999990000");
+        contribuinte.setEmail("teste@example.com");
+        contribuinte.setAtivo(true);
+        contribuinte.setEndereco(criarEndereco());
+        contribuinte = contribuinteService.salvar(contribuinte);
+
+        Imovel imovel = new Imovel();
+        imovel.setInscricaoImobiliaria("IT-" + sufixo);
+        imovel.setAreaTerreno(new BigDecimal("100.00"));
+        imovel.setAreaConstruida(new BigDecimal("50.00"));
+        imovel.setValorVenal(new BigDecimal("10000.00"));
+        imovel.setAtivo(true);
+        imovel.setContribuinte(contribuinte);
+        imovel.setEndereco(criarEndereco());
+        imovel = imovelService.salvar(imovel);
+
+        ImpostoIPTU imposto = new ImpostoIPTU();
+        imposto.setDescricao("IPTU Teste " + sufixo);
+        imposto.setAnoExercicio(LocalDate.now().getYear());
+        imposto.setAliquotaTerreno(new BigDecimal("1.0000"));
+        imposto.setAliquotaConstrucao(new BigDecimal("1.0000"));
+        imposto.setAtivo(true);
+        imposto = (ImpostoIPTU) impostoService.salvar(imposto);
+
+        LancamentoImposto lancamento = new LancamentoImposto();
+        lancamento.setImovel(imovel);
+        lancamento.setImposto(imposto);
+        lancamento.setAtivo(true);
+        lancamento = lancamentoService.salvar(lancamento, 1);
+
+        BoletosPrefeitura boleto = boletoRepository
+                .findByLancamentoImpostoIdAndAtivoTrue(lancamento.getId()).get(0);
+        boleto.setDataVencimento(LocalDate.now().minusDays(10));
+        boleto.setStatus("VENCIDO");
+        return boletoRepository.save(boleto);
+    }
+
+    private Endereco criarEndereco() {
+        Endereco endereco = new Endereco();
+        endereco.setLogradouro("Rua de Teste");
+        endereco.setNumero("1");
+        endereco.setBairro("Centro");
+        endereco.setCidade("Salvador");
+        endereco.setEstado("BA");
+        endereco.setCep("40000000");
+        return endereco;
+    }
+}

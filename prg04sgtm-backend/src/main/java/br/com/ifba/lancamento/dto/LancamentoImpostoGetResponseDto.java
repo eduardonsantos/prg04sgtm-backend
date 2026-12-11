@@ -2,6 +2,7 @@ package br.com.ifba.lancamento.dto;
 
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -15,11 +16,14 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class LancamentoImpostoGetResponseDto {
 
+    @JsonProperty(value = "id")
+    private Long id;
+
     @JsonProperty(value = "ano")
     private Integer ano;
 
     @JsonProperty(value = "valorTotalCalculado")
-    private Double valorTotalCalculado;
+    private BigDecimal valorTotalCalculado;
 
     @JsonProperty(value = "dataLancamento")
     private LocalDate dataLancamento;
@@ -57,6 +61,7 @@ public class LancamentoImpostoGetResponseDto {
         int quantidadeBoletos = lancamento.getBoletos() != null ? lancamento.getBoletos().size() : 0;
 
         return new LancamentoImpostoGetResponseDto(
+            lancamento.getId(),
             lancamento.getAno(),
             lancamento.getValorTotalCalculado(),
             lancamento.getDataLancamento(),

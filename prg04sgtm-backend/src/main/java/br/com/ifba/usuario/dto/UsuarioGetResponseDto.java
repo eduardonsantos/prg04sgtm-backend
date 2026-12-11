@@ -14,6 +14,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class UsuarioGetResponseDto {
 
+    @JsonProperty(value = "id")
+    private Long id;
+
     @JsonProperty(value = "nome")
     private String nome;
 
@@ -31,6 +34,7 @@ public class UsuarioGetResponseDto {
             return null;
         }
         return new UsuarioGetResponseDto(
+            usuario.getId(),
             usuario.getNome(),
             usuario.getLogin(),
             usuario.getNivelAcesso(),

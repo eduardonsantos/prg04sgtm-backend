@@ -1,9 +1,13 @@
 package br.com.ifba.boleto.service;
 
-import br.com.ifba.infrastructure.exception.BusinessException;
-
+import br.com.ifba.boleto.dto.ValorAtualizadoBoletoDto;
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.boleto.repository.BoletosPrefeituraRepository;
+import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
+import br.com.ifba.lancamento.entity.LancamentoImposto;
+import br.com.ifba.lancamento.repository.LancamentoImpostoRepository;
+import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -14,6 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
+ * Regras de negócio de BoletosPrefeitura.
+ *
  * @author eduardo
  */
 @Service
@@ -23,6 +29,12 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
 
     private final BoletosPrefeituraRepository boletoRepository;
 
+    private final LancamentoImpostoRepository lancamentoRepository;
+
+    private final CodigoBarrasService codigoBarrasService;
+
+    private final BoletoValorService boletoValorService;
+
     private static final Logger log = LoggerFactory.getLogger(BoletosPrefeituraService.class);
 
     @Override
@@ -31,20 +43,58 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
         if (boleto == null || boleto.getId() != null) {
             throw new BusinessException("Dados inválidos para criação.");
         }
-        if (boleto.getNumeroCodigoBarras() == null || boleto.getNumeroCodigoBarras().isBlank()) {
-            StringBuilder codigoBarras = new StringBuilder();
-            for (int j = 0; j < 44; j++) {
-                codigoBarras.append((int) (Math.random() * 10));
-            }
-            boleto.setNumeroCodigoBarras(codigoBarras.toString());
+        if (boleto.getLancamentoImposto() == null
+                || boleto.getLancamentoImposto().getId() == null) {
+            throw new BusinessException("O lançamento do boleto é obrigatório.");
         }
+        LancamentoImposto lancamento = lancamentoRepository
+                .findById(boleto.getLancamentoImposto().getId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Lançamento de imposto não encontrado no banco de dados."));
+        if (!Boolean.TRUE.equals(lancamento.getAtivo())) {
+            throw new BusinessException("Não é possível emitir boleto de lançamento inativo.");
+        }
+        boleto.setLancamentoImposto(lancamento);
+
+        if (boleto.getValorBoleto() == null
+                || boleto.getValorBoleto().signum() <= 0) {
+            throw new BusinessException("O valor do boleto deve ser maior que zero.");
+        }
+        if (boleto.getDataVencimento() == null) {
+            throw new BusinessException("A data de vencimento é obrigatória.");
+        }
+
         if (boleto.getStatus() == null || boleto.getStatus().isBlank()) {
             boleto.setStatus("PENDENTE");
         }
+        if ("PAGO".equals(boleto.getStatus())) {
+            throw new BusinessException(
+                    "Não é permitido criar boleto já PAGO. Use o fluxo de pagamento.");
+        }
         validarStatus(boleto.getStatus());
+
         if (boleto.getAtivo() == null) {
             boleto.setAtivo(true);
         }
+
+        if (boleto.getNumeroCodigoBarras() == null
+                || boleto.getNumeroCodigoBarras().isBlank()) {
+            int parcela = boletoRepository
+                    .findByLancamentoImpostoIdAndAtivoTrue(lancamento.getId()).size() + 1;
+            int ano = lancamento.getAno() != null ? lancamento.getAno() : LocalDate.now().getYear();
+            boleto.setNumeroCodigoBarras(codigoBarrasService.gerar(
+                    lancamento.getId(),
+                    parcela,
+                    ano,
+                    lancamento.getImovel() != null ? lancamento.getImovel().getId() : null,
+                    lancamento.getImposto() != null ? lancamento.getImposto().getId() : null));
+        } else {
+            validarCodigoBarras(boleto.getNumeroCodigoBarras());
+            if (boletoRepository.existsByNumeroCodigoBarras(boleto.getNumeroCodigoBarras())) {
+                throw new BusinessException("Este código de barras já está cadastrado.");
+            }
+        }
+
         return boletoRepository.save(boleto);
     }
 
@@ -52,10 +102,19 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
     public BoletosPrefeitura atualizar(Long id, BoletosPrefeitura dadosNovos) {
         log.info("Iniciando processo de atualização do Boleto ID: {}", id);
         if (id == null || dadosNovos == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         BoletosPrefeitura boletoExistente = buscarPorId(id);
+
+        if (boletoExistente.estaPago()) {
+            throw new BusinessException(
+                    "Boleto já pago não pode ser editado. Utilize o estorno de pagamento.");
+        }
+
         if (dadosNovos.getValorBoleto() != null) {
+            if (dadosNovos.getValorBoleto().signum() <= 0) {
+                throw new BusinessException("O valor do boleto deve ser maior que zero.");
+            }
             boletoExistente.setValorBoleto(dadosNovos.getValorBoleto());
         }
         if (dadosNovos.getDataVencimento() != null) {
@@ -63,48 +122,52 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
         }
         if (dadosNovos.getStatus() != null && !dadosNovos.getStatus().isBlank()) {
             validarStatus(dadosNovos.getStatus());
+            if ("PAGO".equals(dadosNovos.getStatus())) {
+                throw new BusinessException(
+                        "O status PAGO só pode ser definido pelo fluxo de pagamento.");
+            }
             boletoExistente.setStatus(dadosNovos.getStatus());
         }
         return boletoRepository.save(boletoExistente);
     }
 
-    //busca por ID
     @Override
     public BoletosPrefeitura buscarPorId(Long id) {
         log.info("Buscando BoletosPrefeitura ID: {}", id);
         if (id == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         BoletosPrefeitura boleto = boletoRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
         if (Boolean.FALSE.equals(boleto.getAtivo())) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return boleto;
     }
 
-    // Busca paginada
     @Override
     public Page<BoletosPrefeitura> findAll(Pageable pageable) {
         log.info("Listando todos os Boletos ativos.");
         return boletoRepository.findByAtivoTrue(pageable);
     }
 
-    //busca por lancamento
     @Override
     public List<BoletosPrefeitura> listarPorLancamento(Long lancamentoId) {
         log.info("Listando boletos do LancamentoImposto ID: {}", lancamentoId);
-        return boletoRepository.findByLancamentoImpostoId(lancamentoId);
+        return boletoRepository.findByLancamentoImpostoIdAndAtivoTrue(lancamentoId);
     }
 
-    // busca por pendente
     @Override
     public List<BoletosPrefeitura> listarPendentes() {
         log.info("Listando boletos com status PENDENTE.");
         return boletoRepository.findByStatusAndAtivoTrue("PENDENTE");
     }
 
-    // atualizar status
+    @Override
+    public ValorAtualizadoBoletoDto valorAtualizado(Long id) {
+        return boletoValorService.calcular(buscarPorId(id));
+    }
+
     @Override
     public BoletosPrefeitura atualizarStatus(Long id, String novoStatus) {
         log.info("Atualizando status do Boleto ID {} para '{}'.", id, novoStatus);
@@ -113,16 +176,19 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
 
         BoletosPrefeitura boleto = buscarPorId(id);
 
-        if ("PAGO".equals(boleto.getStatus()) && "PENDENTE".equals(novoStatus)) {
+        if (boleto.estaPago()) {
             throw new BusinessException(
                     "Boleto já pago. Para revertê-lo utilize o estorno de pagamento.");
+        }
+        if ("PAGO".equals(novoStatus)) {
+            throw new BusinessException(
+                    "O status PAGO só pode ser definido pelo fluxo de pagamento.");
         }
 
         boleto.setStatus(novoStatus);
         return boletoRepository.save(boleto);
     }
 
-    // deletar
     @Override
     public void inativar(Long id) {
         log.info("Inativando BoletosPrefeitura ID: {}", id);
@@ -134,7 +200,7 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
 
         BoletosPrefeitura boleto = buscarPorId(id);
 
-        if ("PAGO".equals(boleto.getStatus())) {
+        if (boleto.estaPago()) {
             throw new BusinessException(
                     "Não é possível excluir um boleto já pago. "
                     + "Utilize o estorno de pagamento.");
@@ -145,13 +211,19 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
         log.info("BoletosPrefeitura ID {} inativado com sucesso.", id);
     }
 
-    //validar status
     private void validarStatus(String status) {
         if (!"PENDENTE".equals(status)
                 && !"PAGO".equals(status)
                 && !"VENCIDO".equals(status)) {
             throw new BusinessException(
                     "Status inválido. Valores aceitos: PENDENTE, PAGO, VENCIDO.");
+        }
+    }
+
+    private void validarCodigoBarras(String codigoBarras) {
+        if (!codigoBarras.matches("\\d{44}")) {
+            throw new BusinessException(
+                    "O código de barras deve conter exatamente 44 dígitos numéricos.");
         }
     }
 }

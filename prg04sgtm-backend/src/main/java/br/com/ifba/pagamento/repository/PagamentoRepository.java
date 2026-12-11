@@ -1,10 +1,12 @@
 package br.com.ifba.pagamento.repository;
 
 import br.com.ifba.pagamento.entity.Pagamento;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -31,4 +33,8 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     boolean existsByBoletoPrefeituraId(Long boletoId);
     
     boolean existsByBoletoPrefeituraIdAndAtivoTrue(Long boletoId);
+
+    @Query("select coalesce(sum(p.valorPago), 0) from Pagamento p "
+            + "where p.ativo = true and p.status = 'APROVADO'")
+    BigDecimal somarTotalArrecadado();
 }

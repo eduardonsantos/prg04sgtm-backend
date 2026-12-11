@@ -93,9 +93,9 @@ public class SpringClient {
     private static void testarImovel(WebClient webClient) {
         ImovelPostRequestDto dto = new ImovelPostRequestDto(
                 "IMOVEL-CLIENT-01",
-                250.0,
-                120.0,
-                350000.0,
+                new java.math.BigDecimal("250.00"),
+                new java.math.BigDecimal("120.00"),
+                new java.math.BigDecimal("350000.00"),
                 1L,
                 criarEnderecoExemplo()
         );
@@ -119,8 +119,8 @@ public class SpringClient {
         ImpostoPostRequestDto dto = new ImpostoPostRequestDto(
                 "IPTU 2026 Client",
                 2026,
-                3.0,
-                1.0
+                new java.math.BigDecimal("3.00"),
+                new java.math.BigDecimal("1.00")
         );
         String postResponse = webClient.post()
                 .uri("/impostos/save")
@@ -163,7 +163,7 @@ public class SpringClient {
     private static void testarBoletosPrefeitura(WebClient webClient) {
         BoletosPrefeituraPostRequestDto dto = new BoletosPrefeituraPostRequestDto(
                 null,
-                350.0,
+                new java.math.BigDecimal("350.00"),
                 LocalDate.of(2027, 12, 31),
                 "PENDENTE",
                 1L
@@ -185,7 +185,8 @@ public class SpringClient {
     }
 
     private static void testarPagamento(WebClient webClient) {
-        PagamentoPostRequestDto dto = new PagamentoPostRequestDto(1L, 1L);
+        PagamentoPostRequestDto dto = new PagamentoPostRequestDto(
+                1L, new java.math.BigDecimal("100.00"), java.time.LocalDate.now());
         String postResponse = webClient.post()
                 .uri("/pagamentos/save")
                 .body(Mono.just(dto), PagamentoPostRequestDto.class)

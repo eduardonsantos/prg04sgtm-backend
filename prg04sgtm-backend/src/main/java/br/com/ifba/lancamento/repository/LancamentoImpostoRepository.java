@@ -1,6 +1,7 @@
 package br.com.ifba.lancamento.repository;
 
 import br.com.ifba.lancamento.entity.LancamentoImposto;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,9 +30,15 @@ public interface LancamentoImpostoRepository extends JpaRepository<LancamentoImp
     List<LancamentoImposto> findByImpostoIdAndAtivoTrue(Long impostoId);
 
     /**
-     * Verifica duplicidade: mesmo imóvel + mesmo imposto + mesmo ano.
-     * Usado em LancamentoImpostoService.salvar() para evitar lançamentos
-     * duplicados no mesmo exercício fiscal.
+     * Verifica duplicidade: mesmo imóvel + mesmo imposto + mesmo ano,
+     * considerando apenas lançamentos ativos (soft delete permite relançar).
      */
-    boolean existsByImovelIdAndImpostoIdAndAno(Long imovelId, Long impostoId, Integer ano);
+    boolean existsByImovelIdAndImpostoIdAndAnoAndAtivoTrue(Long imovelId, Long impostoId, Integer ano);
+
+    boolean existsByImovelIdAndAtivoTrue(Long imovelId);
+
+    @org.springframework.data.jpa.repository.Query(
+            "select coalesce(sum(l.valorTotalCalculado), 0) from LancamentoImposto l "
+            + "where l.ativo = true")
+    BigDecimal somarTotalLancado();
 }

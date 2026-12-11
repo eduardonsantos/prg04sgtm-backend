@@ -17,6 +17,10 @@ public interface ContribuinteRepository extends JpaRepository<Contribuinte, Long
 
     Optional<Contribuinte> findByCpfCnpj(String cpfCnpj);
 
+    Optional<Contribuinte> findByCpfCnpjAndAtivoTrue(String cpfCnpj);
+
+    boolean existsByCpfCnpjAndAtivoTrue(String cpfCnpj);
+
     List<Contribuinte> findByAtivoTrue();
 
     Page<Contribuinte> findByAtivoTrue(Pageable pageable);

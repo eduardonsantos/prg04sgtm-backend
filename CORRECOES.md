@@ -1,0 +1,59 @@
+# Correções aplicadas no SGTM Backend
+
+Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo Maven `prg04sgtm-backend/`.
+
+## Etapa 1 — Dinheiro e cálculo
+
+- Migração de `Double`/`double` para `BigDecimal` em entidades, DTOs e services de valores monetários, áreas e alíquotas (`Imovel`, `ImpostoIPTU`, `LancamentoImposto`, `BoletosPrefeitura`, `Pagamento` e seus DTOs).
+- Colunas com `precision`/`scale` (dinheiro 2 casas, alíquotas 4, áreas 2) e arredondamento `RoundingMode.HALF_EVEN`.
+- Parcelamento: divisão truncada em 2 casas e resíduo de centavos somado à primeira parcela; a soma das parcelas é sempre igual ao total.
+- Valor venal: usa `Imovel.valorVenal` quando maior que zero; caso contrário calcula por área com `iptu.valor-m2-terreno` e `iptu.valor-m2-construcao` (removidos os valores fixos 500/800).
+- Testes unitários: `ImpostoIPTUTest` (valor venal do imóvel, fallback por área, terreno/edificado, HALF_EVEN) e `LancamentoImpostoParcelasTest` (1, 3, 6 e 12 parcelas, soma exata).
+
+## Etapa 2 — Segurança
+
+- Adicionado Spring Security stateless com JWT (`jjwt`), segredo e expiração de 8h em properties.
+- Senhas com BCrypt; o login devolve `{token, nome, nivelAcesso}` e nenhum DTO expõe senha.
+- `ProgramInitializer` cria o admin somente quando não há nenhum usuário, usando login/senha de properties (`admin`/`admin123` por padrão); senhas antigas em texto plano são migradas para BCrypt na subida.
+- `@PreAuthorize` por perfil: ADMIN (tudo, incluindo usuários), FISCAL (impostos/lançamentos, estorno, leitura), ATENDENTE (contribuintes/imóveis, pagamento, leitura).
+- Operador do pagamento obtido do token; `usuarioId` removido dos DTOs de pagamento.
+- CORS configurável (`http://localhost:3000` e `http://localhost:5173` por padrão) com header `Authorization`.
+- 401 e 403 retornam o mesmo JSON padronizado dos demais erros.
+
+## Etapa 3 — Boleto e pagamento
+
+- Status `PAGO` bloqueado em `PATCH /{id}/status`, em `PUT /update` e na criação; boleto pago não pode ser editado nem inativado.
+- Código de barras determinístico de 44 dígitos (ids, ano, parcela, sequência e DV módulo 11) com retry em colisão; removido `Math.random()`.
+- Multa única e juros pro rata dia parametrizáveis; novo `GET /boletos/{id}/valor-atualizado` com valor original, multa, juros, total e dias de atraso.
+- Pagamento valida boleto ativo, lançamento ativo, operador ativo, status `PENDENTE`/`VENCIDO` e valor pago igual ao total atualizado; grava o valor real pago.
+- Estorno só de pagamento ativo e uma única vez; boleto reabre como `PENDENTE` ou `VENCIDO` conforme a data.
+- Job diário (`@Scheduled` + `@EnableScheduling`) marca boletos pendentes vencidos; a mesma regra roda na hora do pagamento.
+- `@Version` em `BoletosPrefeitura` e `Pagamento`, lock pessimista na baixa/estorno e tratamento de conflito com 409.
+- Unicidade de lançamento por imóvel+imposto+ano apenas entre ativos, com lock pessimista no imóvel.
+- Inativação de lançamento com boleto pago bloqueada; inativação de imóvel com lançamento ativo e de contribuinte com imóvel ativo também bloqueadas.
+
+## Etapa 4 — Integridade de dados e API pronta para o front
+
+- CPF/CNPJ validados por dígitos verificadores (módulo 11), normalizados para somente números e verificados quanto a duplicidade entre contribuintes ativos.
+- `id` incluído em todos os `*GetResponseDto`.
+- Novo `ResourceNotFoundException` mapeado para 404; buscas por id inexistente/inativo deixaram de retornar 400.
+- Corpo de erro padronizado: `timestamp`, `status`, `message`, `camposInvalidos` (quando houver) e `stacktrace` opcional.
+- Endpoints que faltavam: `GET /imoveis/contribuinte/{id}`, `GET /lancamentos/imovel/{id}`, `GET /boletos/pendentes`, `GET /boletos/lancamento/{id}` e `GET /pagamentos/usuario/{id}`.
+- `GET /dashboard/resumo` (ADMIN/FISCAL) com total lançado, arrecadado, em aberto, vencido e boletos por status.
+- springdoc-openapi 3.2.1 (compatível com Spring Boot 4) com Swagger UI e esquema Bearer.
+- Perfil `dev` com 2 contribuintes, 2 imóveis, 1 IPTU, 2 lançamentos e boletos (um vencido).
+
+## Etapa 5 — Auditoria e testes
+
+- JPA Auditing em `PersistenceEntity`: `criadoEm`, `atualizadoEm`, `criadoPor`, `atualizadoPor` (auditor vindo do SecurityContext, com fallback `sistema`).
+- Testes de integração (`ApiIntegrationTest`): login e ausência de senha na resposta, 401 sem token, 403 por perfil, pagamento de boleto vencido com juros/multa, pagamento duplicado bloqueado, estorno único e bloqueio de `PAGO` via PATCH/PUT.
+- Suíte final: 23 testes, todos passando.
+
+## O que ficou de fora (e por quê)
+
+- **Flyway/Liquibase e índices únicos parciais** (achado 11 e parte de 4/12/13): o projeto continua com `ddl-auto=update` sobre um banco já existente. Adotar migrations exigiria baseline do esquema atual e tratamento dos dados legados. A unicidade entre registros ativos foi garantida na camada de serviço com verificações e locks pessimistas.
+- **Vigência/histórico de alíquotas** (achado 8): não foi criada tabela de versões de alíquota. Foram implementadas as proteções imediatas: imposto ativo, ano de exercício igual ao lançamento e bloqueio de alteração de lançamento que já tenha boletos.
+- **Mascaramento de dados pessoais por perfil** (achado 14): todos os perfis autenticados ainda veem os dados completos de contribuintes.
+- **`@SQLRestriction("ativo = true")` global** (achado 12): as consultas usadas foram ajustadas explicitamente para `AndAtivoTrue`, mas relacionamentos carregados por id ainda podem enxergar registros inativos.
+- **Código de barras FEBRABAN real** (achado 10): conforme o escopo, o código é simulado, com 44 dígitos e DV próprio, sem validade bancária.
+- **Frontend**: o repositório `prg04projetoweb` não foi alterado; o trabalho foi feito apenas no backend.

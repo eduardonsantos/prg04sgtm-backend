@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * Controller REST para o gerenciamento de Contribuintes.
@@ -47,6 +48,7 @@ public class ContribuinteController {
      * @return ResponseEntity com status 201 Created e o DTO do contribuinte criado
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL','ATENDENTE')")
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -95,6 +97,7 @@ public class ContribuinteController {
      * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL','ATENDENTE')")
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -113,6 +116,7 @@ public class ContribuinteController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         contribuinteService.inativar(id);

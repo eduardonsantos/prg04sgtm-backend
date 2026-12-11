@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
+import java.math.BigDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -28,12 +29,12 @@ public class ImpostoPostRequestDto {
     @NotNull(message = "A alíquota do terreno é obrigatória")
     @PositiveOrZero(message = "A alíquota do terreno deve ser maior ou igual a zero")
     @JsonProperty(value = "aliquotaTerreno")
-    private Double aliquotaTerreno;
+    private BigDecimal aliquotaTerreno;
 
     @NotNull(message = "A alíquota da construção é obrigatória")
     @PositiveOrZero(message = "A alíquota da construção deve ser maior ou igual a zero")
     @JsonProperty(value = "aliquotaConstrucao")
-    private Double aliquotaConstrucao;
+    private BigDecimal aliquotaConstrucao;
 
     public Imposto paraEntidade() {
         ImpostoIPTU iptu = new ImpostoIPTU();

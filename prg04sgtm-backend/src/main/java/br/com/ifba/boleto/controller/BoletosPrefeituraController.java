@@ -8,6 +8,7 @@ import br.com.ifba.boleto.dto.BoletosPrefeituraGetResponseDto;
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.boleto.service.BoletosPrefeituraIService;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * Controller REST para o gerenciamento de Boletos da Prefeitura.
@@ -49,6 +51,7 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 201 Created e o DTO do boleto criado
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -88,6 +91,20 @@ public class BoletosPrefeituraController {
         return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, BoletosPrefeituraGetResponseDto.class));
     }
 
+    @GetMapping(path = "/pendentes", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<BoletosPrefeituraGetResponseDto>> pendentes() {
+        List<BoletosPrefeituraGetResponseDto> boletos = objectMapperUtil.mapAll(
+                boletoService.listarPendentes(), BoletosPrefeituraGetResponseDto.class);
+        return ResponseEntity.status(HttpStatus.OK).body(boletos);
+    }
+
+    @GetMapping(path = "/lancamento/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<BoletosPrefeituraGetResponseDto>> porLancamento(@PathVariable("id") Long id) {
+        List<BoletosPrefeituraGetResponseDto> boletos = objectMapperUtil.mapAll(
+                boletoService.listarPorLancamento(id), BoletosPrefeituraGetResponseDto.class);
+        return ResponseEntity.status(HttpStatus.OK).body(boletos);
+    }
+
     /**
      * Responsabilidade: Atualizar integralmente os dados de vencimento e valor de um boleto.
      * Status HTTP: Retorna 204 No Content; retorna 404 Not Found se não encontrado.
@@ -97,6 +114,7 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -115,10 +133,16 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         boletoService.inativar(id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
+    @GetMapping(path = "/{id}/valor-atualizado", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<br.com.ifba.boleto.dto.ValorAtualizadoBoletoDto> valorAtualizado(@PathVariable Long id) {
+        return ResponseEntity.status(HttpStatus.OK).body(boletoService.valorAtualizado(id));
     }
 
     /**
@@ -131,6 +155,7 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 200 OK e o DTO atualizado, ou 404 Not Found
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
     @PatchMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BoletosPrefeituraGetResponseDto> atualizarStatus(@PathVariable Long id, @Valid @RequestBody BoletoStatusRequestDto dto) {
         BoletosPrefeitura atualizado = boletoService.atualizarStatus(id, dto.getStatus());

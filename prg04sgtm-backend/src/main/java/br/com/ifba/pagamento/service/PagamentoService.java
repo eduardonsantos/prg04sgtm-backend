@@ -1,12 +1,15 @@
 package br.com.ifba.pagamento.service;
 
-import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.boleto.dto.ValorAtualizadoBoletoDto;
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.boleto.repository.BoletosPrefeituraRepository;
+import br.com.ifba.boleto.service.BoletoValorService;
+import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.pagamento.entity.Pagamento;
 import br.com.ifba.pagamento.repository.PagamentoRepository;
 import br.com.ifba.usuario.entity.Usuario;
-import br.com.ifba.usuario.repository.UsuarioRepository;
+import br.com.ifba.usuario.service.UsuarioAutenticadoProvider;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -17,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Implementação das regras de negócio para Pagamento.
+ * Regras de negócio de Pagamento (baixa e estorno).
  *
  * @author Sistema de Tributos
  */
@@ -30,7 +33,9 @@ public class PagamentoService implements PagamentoIService {
 
     private final BoletosPrefeituraRepository boletoRepository;
 
-    private final UsuarioRepository           usuarioRepository;
+    private final BoletoValorService          boletoValorService;
+
+    private final UsuarioAutenticadoProvider  usuarioAutenticadoProvider;
 
     private static final Logger log = LoggerFactory.getLogger(PagamentoService.class);
 
@@ -43,34 +48,64 @@ public class PagamentoService implements PagamentoIService {
             throw new BusinessException("Dados inválidos para criação.");
         }
         if (pagamento.getBoletoPrefeitura() == null
-                || pagamento.getBoletoPrefeitura().getId() == null
-                || pagamento.getUsuario() == null
-                || pagamento.getUsuario().getId() == null) {
+                || pagamento.getBoletoPrefeitura().getId() == null) {
             throw new BusinessException("Dados inválidos para criação.");
         }
-        Long boletoId = pagamento.getBoletoPrefeitura().getId();
-        Long usuarioId = pagamento.getUsuario().getId();
-        log.info("Processando baixa manual. BoletoID: {}, UsuarioID: {}", boletoId, usuarioId);
+        if (pagamento.getValorPago() == null || pagamento.getValorPago().signum() <= 0) {
+            throw new BusinessException("O valor pago deve ser maior que zero.");
+        }
 
-        BoletosPrefeitura boleto = boletoRepository.findById(boletoId)
-                .orElseThrow(() -> new BusinessException(
+        Long boletoId = pagamento.getBoletoPrefeitura().getId();
+        Usuario operador = usuarioAutenticadoProvider.get();
+        if (!Boolean.TRUE.equals(operador.getAtivo())) {
+            throw new BusinessException("O usuário operador está inativo.");
+        }
+        log.info("Processando baixa manual. BoletoID: {}, UsuarioID: {}",
+                boletoId, operador.getId());
+
+        // Lock pessimista: serializa baixas concorrentes do mesmo boleto.
+        BoletosPrefeitura boleto = boletoRepository.findByIdForUpdate(boletoId)
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Boleto não encontrado no banco de dados."));
+
+        if (!boleto.estaAtivo()) {
+            throw new BusinessException("Não é possível pagar um boleto inativo.");
+        }
+        if (boleto.getLancamentoImposto() == null
+                || !Boolean.TRUE.equals(boleto.getLancamentoImposto().getAtivo())) {
+            throw new BusinessException("O lançamento do boleto está inativo.");
+        }
+
+        // Mesma regra do job de vencimento, aplicada na hora do pagamento.
+        boleto.marcarVencido();
+
+        if (!"PENDENTE".equals(boleto.getStatus())
+                && !"VENCIDO".equals(boleto.getStatus())) {
+            throw new BusinessException(
+                    "Somente boletos PENDENTES ou VENCIDOS podem ser pagos. Status atual: "
+                    + boleto.getStatus() + ".");
+        }
 
         if (pagamentoRepository.existsByBoletoPrefeituraIdAndAtivoTrue(boletoId)) {
             throw new BusinessException(
                     "Este boleto já possui um pagamento ativo registrado.");
         }
 
-        if ("PAGO".equals(boleto.getStatus())) {
+        ValorAtualizadoBoletoDto valorAtualizado = boletoValorService.calcular(boleto);
+        if (pagamento.getValorPago().compareTo(valorAtualizado.getValorTotal()) != 0) {
             throw new BusinessException(
-                    "Este boleto já está marcado como PAGO.");
+                    "Valor pago divergente. Total atualizado do boleto: R$ "
+                    + valorAtualizado.getValorTotal() + " (original R$ "
+                    + valorAtualizado.getValorOriginal() + ", multa R$ "
+                    + valorAtualizado.getMulta() + ", juros R$ "
+                    + valorAtualizado.getJuros() + ").");
         }
 
-        Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new BusinessException(
-                        "Usuário operador não encontrado no banco de dados."));
-
-        pagamento.processarBaixaManual(boleto, usuario);
+        pagamento.processarBaixaManual(
+                boleto,
+                operador,
+                pagamento.getValorPago(),
+                pagamento.getDataPagamento());
 
         boletoRepository.save(boleto);
 
@@ -83,52 +118,24 @@ public class PagamentoService implements PagamentoIService {
     @Override
     public Pagamento atualizar(Long id, Pagamento dadosNovos) {
         log.info("Iniciando processo de atualização do Pagamento ID: {}", id);
-        if (id == null || dadosNovos == null) {
-            throw new BusinessException("Recurso não encontrado.");
+        if (id == null || dadosNovos == null || dadosNovos.getBoletoPrefeitura() == null) {
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         Pagamento pagamentoExistente = buscarPorId(id);
 
         Long boletoId = dadosNovos.getBoletoPrefeitura().getId();
-        BoletosPrefeitura boletoNovo = boletoRepository.findById(boletoId)
-                .orElseThrow(() -> new BusinessException(
-                        "Boleto não encontrado no banco de dados."));
-        Long usuarioId = dadosNovos.getUsuario().getId();
-        Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new BusinessException(
-                        "Usuário operador não encontrado no banco de dados."));
+        Long boletoAtualId = pagamentoExistente.getBoletoPrefeitura() == null
+                ? null
+                : pagamentoExistente.getBoletoPrefeitura().getId();
 
-        if (Boolean.FALSE.equals(pagamentoExistente.getAtivo())) {
-            throw new BusinessException("Pagamento não encontrado no banco de dados.");
-        }
-
-        BoletosPrefeitura boletoAntigo = pagamentoExistente.getBoletoPrefeitura();
-        Long boletoAntigoId = boletoAntigo == null ? null : boletoAntigo.getId();
-
-        if (boletoId.equals(boletoAntigoId)) {
-            if (!usuarioId.equals(pagamentoExistente.getUsuario().getId())) {
-                pagamentoExistente.setUsuario(usuario);
-                return pagamentoRepository.save(pagamentoExistente);
-            }
-            return pagamentoExistente;
-        }
-
-        if (pagamentoRepository.existsByBoletoPrefeituraIdAndAtivoTrue(boletoId)) {
+        if (boletoId != null && !boletoId.equals(boletoAtualId)) {
             throw new BusinessException(
-                    "Este boleto já possui um pagamento ativo registrado.");
-        }
-        if ("PAGO".equals(boletoNovo.getStatus())) {
-            throw new BusinessException(
-                    "Este boleto já está marcado como PAGO.");
+                    "Não é permitido trocar o boleto de um pagamento. "
+                    + "Estorne o pagamento atual e registre um novo.");
         }
 
-        if (boletoAntigo != null) {
-            boletoAntigo.estornar();
-            boletoRepository.save(boletoAntigo);
-        }
-
-        pagamentoExistente.processarBaixaManual(boletoNovo, usuario);
-        boletoRepository.save(boletoNovo);
-        return pagamentoRepository.save(pagamentoExistente);
+        // Nada além do vínculo com o boleto era editável; o operador vem do token.
+        return pagamentoExistente;
     }
 
     // -------------------------------------------------------------------------
@@ -138,12 +145,12 @@ public class PagamentoService implements PagamentoIService {
     public Pagamento buscarPorId(Long id) {
         log.info("Buscando Pagamento ID: {}", id);
         if (id == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         Pagamento pagamento = pagamentoRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
         if (Boolean.FALSE.equals(pagamento.getAtivo())) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return pagamento;
     }
@@ -180,15 +187,24 @@ public class PagamentoService implements PagamentoIService {
 
         Pagamento pagamento = buscarPorId(id);
 
-        if ("ESTORNADO".equals(pagamento.getStatus())) {
+        if (!Boolean.TRUE.equals(pagamento.getAtivo())
+                || "ESTORNADO".equals(pagamento.getStatus())) {
             throw new BusinessException(
                     "Este pagamento já foi estornado anteriormente.");
         }
+        if (pagamento.getBoletoPrefeitura() == null) {
+            throw new BusinessException("Pagamento sem boleto vinculado.");
+        }
+
+        BoletosPrefeitura boleto = boletoRepository
+                .findByIdForUpdate(pagamento.getBoletoPrefeitura().getId())
+                .orElseThrow(() -> new BusinessException(
+                        "Boleto do pagamento não encontrado."));
 
         pagamento.estornar();
-        boletoRepository.save(pagamento.getBoletoPrefeitura());
+        boletoRepository.save(boleto);
         pagamentoRepository.save(pagamento);
-        log.info("Pagamento ID {} estornado. Boleto ID {} revertido para PENDENTE.",
-                id, pagamento.getBoletoPrefeitura() != null ? pagamento.getBoletoPrefeitura().getId() : null);
+        log.info("Pagamento ID {} estornado. Boleto ID {} reaberto como {}.",
+                id, boleto.getId(), boleto.getStatus());
     }
 }

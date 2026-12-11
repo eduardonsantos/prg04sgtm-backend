@@ -16,6 +16,7 @@ import br.com.ifba.lancamento.dto.LancamentoImpostoPostRequestDto;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.pagamento.dto.PagamentoPostRequestDto;
 import br.com.ifba.pagamento.entity.Pagamento;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
@@ -43,7 +44,7 @@ class DtoEntityMappingTest {
         assertEquals("40000000", contribuinte.getEndereco().getCep());
 
         Imovel imovel = objectMapperUtil.map(
-            new ImovelPostRequestDto("IM-001", 100.0, 60.0, 150000.0, 42L, enderecoDto),
+            new ImovelPostRequestDto("IM-001", new BigDecimal("100.00"), new BigDecimal("60.00"), new BigDecimal("150000.00"), 42L, enderecoDto),
             Imovel.class
         );
         assertEquals(42L, imovel.getContribuinte().getId());
@@ -58,17 +59,16 @@ class DtoEntityMappingTest {
         assertEquals(7L, lancamento.getImposto().getId());
 
         BoletosPrefeitura boleto = objectMapperUtil.map(
-            new BoletosPrefeituraPostRequestDto("123456789", 125.0, LocalDate.of(2026, 12, 31), null, 9L),
+            new BoletosPrefeituraPostRequestDto("123456789", new BigDecimal("125.00"), LocalDate.of(2026, 12, 31), null, 9L),
             BoletosPrefeitura.class
         );
         assertEquals(9L, boleto.getLancamentoImposto().getId());
 
         Pagamento pagamento = objectMapperUtil.map(
-            new PagamentoPostRequestDto(13L, 21L),
+            new PagamentoPostRequestDto(13L, new BigDecimal("125.00"), LocalDate.now()),
             Pagamento.class
         );
         assertEquals(13L, pagamento.getBoletoPrefeitura().getId());
-        assertEquals(21L, pagamento.getUsuario().getId());
     }
 
     @Test

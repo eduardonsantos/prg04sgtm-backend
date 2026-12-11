@@ -5,6 +5,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.io.Serializable;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.EqualsAndHashCode;
@@ -25,34 +27,35 @@ import lombok.Setter;
 @Setter
 public class ImpostoIPTU extends Imposto implements Serializable {
 
-    @Column(nullable = false)
-    private Double aliquotaTerreno;
+    @Column(nullable = false, precision = 8, scale = 4)
+    private BigDecimal aliquotaTerreno;
 
-    @Column(nullable = false)
-    private Double aliquotaConstrucao;
+    @Column(nullable = false, precision = 8, scale = 4)
+    private BigDecimal aliquotaConstrucao;
+
+    private static final BigDecimal CEM = new BigDecimal("100");
 
     @Override
-    public Double calcularImposto(Imovel imovel) {
+    public BigDecimal calcularImposto(Imovel imovel,
+            BigDecimal valorM2Terreno, BigDecimal valorM2Construcao) {
 
-        // O método calcularValorVenal() já foi definido na classe Imovel!
-        Double valorVenalTotal = imovel.calcularValorVenal();
-
-        Double valorImpostoFinal;
+        BigDecimal valorVenalTotal = imovel.getValorVenal();
+        if (valorVenalTotal == null || valorVenalTotal.compareTo(BigDecimal.ZERO) <= 0) {
+            valorVenalTotal = imovel.calcularValorVenal(valorM2Terreno, valorM2Construcao);
+        }
 
         // REGRA DE NEGÓCIO DA PREFEITURA
         // Verifica se o imóvel possui alguma construção
-        if (imovel.getAreaConstruida() > 0.0) {
-
-            // É um Imóvel Edificado (Casa, Loja, etc.)
-            Double taxaEdificado = this.aliquotaConstrucao / 100.0;
-            valorImpostoFinal = valorVenalTotal * taxaEdificado;
-
+        BigDecimal aliquota;
+        if (imovel.getAreaConstruida() != null
+                && imovel.getAreaConstruida().compareTo(BigDecimal.ZERO) > 0) {
+            aliquota = this.aliquotaConstrucao;
         } else {
-
-            // A área construída é 0. Logo, é um Terreno Baldio
-            Double taxaTerreno = this.aliquotaTerreno / 100.0;
-            valorImpostoFinal = valorVenalTotal * taxaTerreno;
+            aliquota = this.aliquotaTerreno;
         }
-        return valorImpostoFinal;
+
+        return valorVenalTotal
+                .multiply(aliquota)
+                .divide(CEM, 2, RoundingMode.HALF_EVEN);
     }
 }

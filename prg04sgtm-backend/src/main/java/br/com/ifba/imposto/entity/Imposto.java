@@ -8,6 +8,7 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.EqualsAndHashCode;
@@ -41,7 +42,10 @@ public abstract class Imposto extends PersistenceEntity implements Serializable 
 
     // Método abstrato exigido pelo UML.
     // Cada imposto filho (IPTU, ITBI, etc.) terá sua própria regra de cálculo.
-    public abstract Double calcularImposto(Imovel imovel);
+    // Os valores de metro quadrado são parâmetros de configuração usados
+    // apenas quando o imóvel não possui valor venal informado.
+    public abstract BigDecimal calcularImposto(Imovel imovel,
+            BigDecimal valorM2Terreno, BigDecimal valorM2Construcao);
 
     /**
      * Transição de domínio rico: inativação lógica do imposto.

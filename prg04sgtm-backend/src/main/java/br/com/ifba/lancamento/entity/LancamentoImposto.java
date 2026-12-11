@@ -12,9 +12,12 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.io.Serializable;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.EqualsAndHashCode;
@@ -38,8 +41,8 @@ public class LancamentoImposto extends PersistenceEntity implements Serializable
     @Column(nullable = false)
     private Integer ano;
 
-    @Column(nullable = false)
-    private Double valorTotalCalculado;
+    @Column(nullable = false, precision = 15, scale = 2)
+    private BigDecimal valorTotalCalculado;
 
     @Column(nullable = false)
     private LocalDate dataLancamento;
@@ -60,31 +63,32 @@ public class LancamentoImposto extends PersistenceEntity implements Serializable
     @OneToMany(mappedBy = "lancamentoImposto", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<BoletosPrefeitura> boletos = new ArrayList<>();
 
-    public void processarLancamento(Imovel imovel, Imposto imposto) {
+    public void processarLancamento(Imovel imovel, Imposto imposto,
+            BigDecimal valorM2Terreno, BigDecimal valorM2Construcao) {
         this.imovel              = imovel;
         this.imposto             = imposto;
-        this.valorTotalCalculado = imposto.calcularImposto(imovel);
+        this.valorTotalCalculado = imposto.calcularImposto(imovel, valorM2Terreno, valorM2Construcao)
+                .setScale(2, RoundingMode.HALF_EVEN);
         this.dataLancamento      = LocalDate.now();
         this.ano                 = LocalDate.now().getYear();
     }
 
     // quantidadeParcelas número de parcelas a gerar (1–12)
-    public void gerarBoletosPrefeitura(Integer quantidadeParcelas) {
+    public void gerarBoletosPrefeitura(Integer quantidadeParcelas,
+            IntFunction<String> geradorCodigoBarras) {
         this.boletos.clear();
-        double valorParcela =
-                Math.round((this.valorTotalCalculado / quantidadeParcelas) * 100.0) / 100.0;
+
+        BigDecimal total = this.valorTotalCalculado.setScale(2, RoundingMode.HALF_EVEN);
+        BigDecimal divisor = BigDecimal.valueOf(quantidadeParcelas);
+        // Divisão truncada: o resíduo de centavos é somado à primeira parcela,
+        // garantindo que a soma das parcelas seja exatamente igual ao total.
+        BigDecimal valorBase = total.divide(divisor, 2, RoundingMode.DOWN);
+        BigDecimal resto = total.subtract(valorBase.multiply(divisor));
 
         for (int i = 1; i <= quantidadeParcelas; i++) {
             BoletosPrefeitura boleto = new BoletosPrefeitura();
-
-            // Gerando um código de barras numérico
-            StringBuilder codigoBarras = new StringBuilder();
-            for (int j = 0; j < 44; j++) {
-                codigoBarras.append((int) (Math.random() * 10));
-            }
-            boleto.setNumeroCodigoBarras(codigoBarras.toString());
-
-            boleto.setValorBoleto(valorParcela);
+            boleto.setNumeroCodigoBarras(geradorCodigoBarras.apply(i));
+            boleto.setValorBoleto(i == 1 ? valorBase.add(resto) : valorBase);
             boleto.setDataVencimento(LocalDate.now().plusMonths(i));
             boleto.setStatus("PENDENTE");
             boleto.setAtivo(true);

@@ -3,6 +3,7 @@ package br.com.ifba.imovel.dto;
 import br.com.ifba.endereco.dto.EnderecoDto;
 import br.com.ifba.imovel.entity.Imovel;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.math.BigDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -15,17 +16,20 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class ImovelGetResponseDto {
 
+    @JsonProperty(value = "id")
+    private Long id;
+
     @JsonProperty(value = "inscricaoImobiliaria")
     private String inscricaoImobiliaria;
 
     @JsonProperty(value = "areaTerreno")
-    private Double areaTerreno;
+    private BigDecimal areaTerreno;
 
     @JsonProperty(value = "areaConstruida")
-    private Double areaConstruida;
+    private BigDecimal areaConstruida;
 
     @JsonProperty(value = "valorVenal")
-    private Double valorVenal;
+    private BigDecimal valorVenal;
 
     @JsonProperty(value = "ativo")
     private Boolean ativo;
@@ -46,6 +50,7 @@ public class ImovelGetResponseDto {
         Long contribuinteId = imovel.getContribuinte() != null ? imovel.getContribuinte().getId() : null;
         String contribuinteNome = imovel.getContribuinte() != null ? imovel.getContribuinte().getNome() : null;
         return new ImovelGetResponseDto(
+            imovel.getId(),
             imovel.getInscricaoImobiliaria(),
             imovel.getAreaTerreno(),
             imovel.getAreaConstruida(),

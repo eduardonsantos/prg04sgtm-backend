@@ -5,11 +5,13 @@
 package br.com.ifba.imposto.service;
 
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 
 import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.entity.ImpostoIPTU;
 import br.com.ifba.imposto.repository.ImpostoRepository;
 import br.com.ifba.infrastructure.util.StringUtil;
+import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,7 +46,7 @@ public class ImpostoService implements ImpostoIService {
     public Imposto atualizar(Long id, Imposto dadosNovos) {
         log.info("Atualizando imposto ID: {}", id);
         if (id == null || dadosNovos == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         Imposto impostoExistente = buscarPorId(id);
 
@@ -67,12 +69,12 @@ public class ImpostoService implements ImpostoIService {
     @Override
     public Imposto buscarPorId(Long id) {
         if (id == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         Imposto imposto = impostoRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
         if (Boolean.FALSE.equals(imposto.getAtivo())) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return imposto;
     }
@@ -105,10 +107,12 @@ public class ImpostoService implements ImpostoIService {
         // Validação específica caso seja um IPTU
         if (imposto instanceof ImpostoIPTU ) {
             ImpostoIPTU iptu = (ImpostoIPTU) imposto;
-            if (iptu.getAliquotaTerreno() == null || iptu.getAliquotaTerreno() < 0) {
+            if (iptu.getAliquotaTerreno() == null
+                    || iptu.getAliquotaTerreno().compareTo(BigDecimal.ZERO) < 0) {
                 throw new BusinessException("A alíquota do terreno é inválida.");
             }
-            if (iptu.getAliquotaConstrucao() == null || iptu.getAliquotaConstrucao() < 0) {
+            if (iptu.getAliquotaConstrucao() == null
+                    || iptu.getAliquotaConstrucao().compareTo(BigDecimal.ZERO) < 0) {
                 throw new BusinessException("A alíquota da construção é inválida.");
             }
         }

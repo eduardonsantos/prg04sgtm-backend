@@ -2,6 +2,7 @@ package br.com.ifba.pagamento.dto;
 
 import br.com.ifba.pagamento.entity.Pagamento;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -15,11 +16,14 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class PagamentoGetResponseDto {
 
+    @JsonProperty(value = "id")
+    private Long id;
+
     @JsonProperty(value = "dataPagamento")
     private LocalDate dataPagamento;
 
     @JsonProperty(value = "valorPago")
-    private Double valorPago;
+    private BigDecimal valorPago;
 
     @JsonProperty(value = "status")
     private String status;
@@ -47,6 +51,7 @@ public class PagamentoGetResponseDto {
         String usuarioNome = pagamento.getUsuario() != null ? pagamento.getUsuario().getNome() : null;
 
         return new PagamentoGetResponseDto(
+            pagamento.getId(),
             pagamento.getDataPagamento(),
             pagamento.getValorPago(),
             pagamento.getStatus(),

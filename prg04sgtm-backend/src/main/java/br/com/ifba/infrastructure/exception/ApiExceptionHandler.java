@@ -1,12 +1,16 @@
 package br.com.ifba.infrastructure.exception;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -28,6 +32,31 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @Value("${server.error.include-exception}")
     private boolean printStackTrace;
+
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    public ResponseEntity<Object> handleAuthenticationException(
+            final org.springframework.security.core.AuthenticationException exception,
+            final WebRequest request) {
+        logger.warn("Falha de autenticação: " + exception.getMessage());
+        return construirMensagemDeErro(
+                exception,
+                "Credenciais inválidas.",
+                HttpStatus.UNAUTHORIZED,
+                request);
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ResponseEntity<Object> handleResourceNotFound(
+            final ResourceNotFoundException exception,
+            final WebRequest request) {
+        logger.warn(exception.getMessage());
+        return construirMensagemDeErro(
+                exception,
+                exception.getMessage(),
+                HttpStatus.NOT_FOUND,
+                request);
+    }
 
     @ExceptionHandler(BusinessException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
@@ -66,6 +95,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 request);
     }
 
+    @ExceptionHandler({ObjectOptimisticLockingFailureException.class,
+            PessimisticLockingFailureException.class})
+    public ResponseEntity<Object> handleConflitoDeConcorrencia(
+            final RuntimeException exception,
+            final WebRequest request) {
+        logger.error("Conflito de concorrência ao processar a requisição.", exception);
+        return construirMensagemDeErro(
+                exception,
+                "O registro foi alterado por outra requisição. Tente novamente.",
+                HttpStatus.CONFLICT,
+                request);
+    }
+
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             final MethodArgumentNotValidException exception,
@@ -73,23 +115,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             final HttpStatusCode status,
             final WebRequest request) {
         List<FieldError> fieldErrors = exception.getBindingResult().getFieldErrors();
-        String fields = fieldErrors.stream()
-                .map(FieldError::getField)
-                .collect(Collectors.joining(", "));
-        String fieldsMessage = fieldErrors.stream()
-                .map(FieldError::getDefaultMessage)
-                .collect(Collectors.joining(", "));
+        Map<String, String> camposInvalidos = fieldErrors.stream()
+                .collect(Collectors.toMap(
+                        FieldError::getField,
+                        fieldError -> fieldError.getDefaultMessage() != null
+                                ? fieldError.getDefaultMessage()
+                                : "valor inválido",
+                        (primeiro, segundo) -> primeiro,
+                        LinkedHashMap::new));
 
         return new ResponseEntity<>(
-                ValidationExceptionDetails.builder()
-                        .timestamp(LocalDateTime.now())
-                        .status(HttpStatus.BAD_REQUEST.value())
-                        .title("Bad Request Exception, Campos Fields")
-                        .details("Cheque os campo(s) com erros")
-                        .developerMessage(exception.getClass().getName())
-                        .fields(fields)
-                        .fieldsMessage(fieldsMessage)
-                        .build(),
+                new ErrorResponse(
+                        HttpStatus.BAD_REQUEST.value(),
+                        "Erro de validação nos campos informados.",
+                        camposInvalidos),
                 HttpStatus.BAD_REQUEST);
     }
 

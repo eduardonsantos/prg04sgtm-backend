@@ -1,6 +1,7 @@
 package br.com.ifba.imovel.service;
 
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 
 import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.endereco.entity.Endereco;
@@ -8,6 +9,8 @@ import br.com.ifba.contribuinte.repository.ContribuinteRepository;
 import br.com.ifba.infrastructure.util.StringUtil;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imovel.repository.ImovelRepository;
+import br.com.ifba.lancamento.repository.LancamentoImpostoRepository;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +33,8 @@ public class ImovelService implements ImovelIService {
     private final ImovelRepository       imovelRepository;
 
     private final ContribuinteRepository contribuinteRepository; // para buscar o dono do imóvel
+
+    private final LancamentoImpostoRepository lancamentoRepository;
 
     private static final Logger log = LoggerFactory.getLogger(ImovelService.class);
 
@@ -62,7 +67,7 @@ public class ImovelService implements ImovelIService {
     public Imovel atualizar(Long id, Imovel dadosNovos) {
         log.info("Iniciando processo de atualização de Imovel para o ID: {}", id);
         if (id == null || dadosNovos == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
 
         Imovel imovelExistente = buscarPorId(id);
@@ -92,6 +97,10 @@ public class ImovelService implements ImovelIService {
         Endereco enderecoNovo       = dadosNovos.getEndereco();
         Endereco enderecoGerenciado = imovelExistente.getEndereco();
 
+        if (enderecoNovo == null) {
+            throw new BusinessException("Os dados de endereço do imóvel são obrigatórios.");
+        }
+
         if (enderecoGerenciado == null) {
             imovelExistente.setEndereco(enderecoNovo);
         } else {
@@ -115,12 +124,12 @@ public class ImovelService implements ImovelIService {
         log.info("Buscando Imovel de ID: {}.", id);
 
         if (id == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         Imovel imovel = imovelRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
         if (Boolean.FALSE.equals(imovel.getAtivo())) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return imovel;
     }
@@ -149,6 +158,12 @@ public class ImovelService implements ImovelIService {
         }
 
         Imovel imovel = buscarPorId(id);
+
+        if (lancamentoRepository.existsByImovelIdAndAtivoTrue(id)) {
+            throw new BusinessException(
+                    "Não é possível inativar um imóvel com lançamentos ativos.");
+        }
+
         imovel.inativar();
         imovelRepository.save(imovel);
 
@@ -170,17 +185,20 @@ public class ImovelService implements ImovelIService {
         imovel.setInscricaoImobiliaria(imovel.getInscricaoImobiliaria().trim().toUpperCase());
 
         // Área do terreno
-        if (imovel.getAreaTerreno() == null || imovel.getAreaTerreno() <= 0) {
+        if (imovel.getAreaTerreno() == null
+                || imovel.getAreaTerreno().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("A área do terreno deve ser maior que zero.");
         }
 
         // Área construída
-        if (imovel.getAreaConstruida() == null || imovel.getAreaConstruida() < 0) {
+        if (imovel.getAreaConstruida() == null
+                || imovel.getAreaConstruida().compareTo(BigDecimal.ZERO) < 0) {
             throw new BusinessException("A área construída não pode ser negativa.");
         }
 
         // Valor venal
-        if (imovel.getValorVenal() == null || imovel.getValorVenal() <= 0) {
+        if (imovel.getValorVenal() == null
+                || imovel.getValorVenal().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("O valor venal deve ser maior que zero.");
         }
 
@@ -196,9 +214,13 @@ public class ImovelService implements ImovelIService {
     }
 
     private Contribuinte buscarContribuintePorId(Long contribuinteId) {
-        return contribuinteRepository.findById(contribuinteId)
-                .orElseThrow(() -> new BusinessException(
+        Contribuinte contribuinte = contribuinteRepository.findById(contribuinteId)
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Contribuinte de ID " + contribuinteId + " não encontrado no banco de dados."));
+        if (!Boolean.TRUE.equals(contribuinte.getAtivo())) {
+            throw new BusinessException("O contribuinte informado está inativo.");
+        }
+        return contribuinte;
     }
 
 
@@ -219,8 +241,9 @@ public class ImovelService implements ImovelIService {
         if (StringUtil.isNullOrEmpty(endereco.getCidade())) {
             throw new BusinessException("A cidade do endereço é obrigatória.");
         }
-        if (StringUtil.isNullOrEmpty(endereco.getEstado())) {
-            throw new BusinessException("O estado é obrigatório.");
+        if (StringUtil.isNullOrEmpty(endereco.getEstado())
+                || endereco.getEstado().trim().length() != 2) {
+            throw new BusinessException("O estado deve ser informado com a sigla de 2 letras (ex: BA).");
         }
         String cepDigitos = endereco.getCep() == null ? "" : endereco.getCep().replaceAll("\\D", "");
         if (cepDigitos.length() != 8) {

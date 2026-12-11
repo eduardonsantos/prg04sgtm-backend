@@ -1,193 +1,220 @@
-# prg04sgtm-backend
+# SGTM Backend
 
-Backend do **Sistema de Gerenciamento de Tributos Municipais (SGTM)** — API REST desenvolvida em **Java 21** com **Spring Boot** e **PostgreSQL** para o gerenciamento de contribuintes, imóveis, impostos municipais (como IPTU), lançamentos, boletos, pagamentos e usuários.
+API REST do **Sistema de Gerenciamento de Tributos Municipais** (IPTU), em **Java 21** com **Spring Boot 4.0.6**, **PostgreSQL**, **Spring Security + JWT** e **Swagger UI**.
 
----
-
-## Tecnologias Utilizadas
-
-- **Java 21**
-- **Spring Boot 4.0.6**
-  - Spring Web
-  - Spring Data JPA
-  - Spring Validation (Bean Validation)
-- **PostgreSQL** (driver `org.postgresql:postgresql`)
-- **Lombok**
-- **Maven / Maven Wrapper** (`mvnw` / `mvnw.cmd`)
-- **JUnit / Spring Boot Starter Test**
+O projeto Maven está no subdiretório `prg04sgtm-backend/` deste repositório.
 
 ---
 
-## Estrutura e Organização de Pastas
+## Requisitos
 
-O repositório está organizado com o projeto Maven/Spring Boot dentro do subdiretório `prg04sgtm-backend/`, seguindo uma arquitetura **modular por domínio** (cada domínio concentra suas próprias camadas `controller`, `dto`, `entity`, `repository` e `service`), além de um pacote `infrastructure` para componentes transversais.
+- Java 21
+- PostgreSQL (ou uma URL JDBC compatível)
+- Maven Wrapper (`mvnw`) já incluído no projeto
 
-```text
-prg04sgtm-backend/                        # Raiz do repositório
-├── README.md                             # Documentação do projeto
-├── login e senha admin.txt               # Credenciais padrão do administrador inicial
-└── prg04sgtm-backend/                    # Diretório raiz do projeto Maven / Spring Boot
-    ├── pom.xml                           # Dependências e configurações de build (Java 21, Spring Boot 4.0.6)
-    ├── mvnw / mvnw.cmd                   # Maven Wrapper (Linux/macOS e Windows)
-    ├── .mvn/                             # Configurações do Maven Wrapper
-    ├── .env                              # Variáveis de ambiente locais (DB_URL, DB_USERNAME, DB_PASSWORD)
-    └── src/
-        ├── main/
-        │   ├── java/br/com/ifba/
-        │   │   ├── Application.java      # Classe principal de inicialização do Spring Boot
-        │   │   │
-        │   │   ├── boleto/               # Gestão de boletos da prefeitura
-        │   │   │   ├── controller/       # BoletosPrefeituraController
-        │   │   │   ├── dto/              # BoletosPrefeituraRequestDto, BoletosPrefeituraResponseDto, BoletoStatusRequestDto
-        │   │   │   ├── entity/           # BoletosPrefeitura
-        │   │   │   ├── repository/       # BoletosPrefeituraRepository
-        │   │   │   └── service/          # BoletosPrefeituraIService, BoletosPrefeituraService
-        │   │   │
-        │   │   ├── contribuinte/         # Cadastro e gestão de contribuintes
-        │   │   │   ├── controller/       # ContribuinteController
-        │   │   │   ├── dto/              # ContribuinteRequestDto, ContribuinteResponseDto
-        │   │   │   ├── entity/           # Contribuinte
-        │   │   │   ├── repository/       # ContribuinteRepository
-        │   │   │   └── service/          # ContribuinteIService, ContribuinteService
-        │   │   │
-        │   │   ├── endereco/             # Modelo compartilhado de endereço
-        │   │   │   ├── dto/              # EnderecoDto
-        │   │   │   └── entity/           # Endereco
-        │   │   │
-        │   │   ├── imovel/               # Cadastro e gestão de imóveis
-        │   │   │   ├── controller/       # ImovelController
-        │   │   │   ├── dto/              # ImovelRequestDto, ImovelResponseDto
-        │   │   │   ├── entity/           # Imovel
-        │   │   │   ├── repository/       # ImovelRepository
-        │   │   │   └── service/          # ImovelIService, ImovelService
-        │   │   │
-        │   │   ├── imposto/              # Definição de tributos/impostos (ex.: IPTU)
-        │   │   │   ├── controller/       # ImpostoController
-        │   │   │   ├── dto/              # ImpostoRequestDto, ImpostoResponseDto
-        │   │   │   ├── entity/           # Imposto, ImpostoIPTU
-        │   │   │   ├── repository/       # ImpostoRepository
-        │   │   │   └── service/          # ImpostoIService, ImpostoService
-        │   │   │
-        │   │   ├── lancamento/           # Lançamentos de impostos para contribuintes/imóveis
-        │   │   │   ├── controller/       # LancamentoImpostoController
-        │   │   │   ├── dto/              # LancamentoImpostoRequestDto, LancamentoImpostoResponseDto
-        │   │   │   ├── entity/           # LancamentoImposto
-        │   │   │   ├── repository/       # LancamentoImpostoRepository
-        │   │   │   └── service/          # LancamentoImpostoIService, LancamentoImpostoService
-        │   │   │
-        │   │   ├── pagamento/            # Registro e consulta de pagamentos
-        │   │   │   ├── controller/       # PagamentoController
-        │   │   │   ├── dto/              # PagamentoRequestDto, PagamentoResponseDto
-        │   │   │   ├── entity/           # Pagamento
-        │   │   │   ├── repository/       # PagamentoRepository
-        │   │   │   └── service/          # PagamentoIService, PagamentoService
-        │   │   │
-        │   │   ├── usuario/              # Gestão de usuários e autenticação
-        │   │   │   ├── controller/       # UsuarioController
-        │   │   │   ├── dto/              # LoginRequestDto, UsuarioRequestDto, UsuarioResponseDto
-        │   │   │   ├── entity/           # Usuario
-        │   │   │   ├── repository/       # UsuarioRepository
-        │   │   │   └── service/          # UsuarioIService, UsuarioService
-        │   │   │
-        │   │   └── infrastructure/       # Componentes transversais e infraestrutura
-        │   │       ├── configuration/    # ProgramInitializer (seed inicial de administrador)
-        │   │       ├── entity/           # PersistenceEntity (entidade base JPA)
-        │   │       ├── exception/        # GlobalExceptionHandler, ErrorResponseDto
-        │   │       └── util/             # GeradorDocumentos, StringUtil
-        │   │
-        │   └── resources/
-        │       └── application.properties # Configurações de banco de dados, JPA e importação de .env
-        │
-        └── test/
-            ├── java/br/com/ifba/
-            │   ├── ApplicationTests.java # Testes de contexto Spring Boot
-            │   └── testes-api.http       # Requisições HTTP para testes manuais da API
-            └── resources/postman/
-                └── sgtm-postman-collection.json # Coleção do Postman para testar os endpoints
-```
+## Como rodar
 
-### Padrão Interno dos Módulos
-
-Cada módulo de negócio (`boleto`, `contribuinte`, `imovel`, `imposto`, `lancamento`, `pagamento`, `usuario`) segue a separação em camadas:
-
-- **`controller/`**: Exposição dos endpoints REST, validação de entrada e retorno de DTOs.
-- **`dto/`**: Objetos de requisição (`*RequestDto`) e resposta (`*ResponseDto`) para desacoplar a API das entidades JPA.
-- **`entity/`**: Entidades JPA mapeadas para as tabelas do PostgreSQL.
-- **`repository/`**: Interfaces Spring Data JPA para persistência e consultas.
-- **`service/`**: Interface (`*IService`) e implementação (`*Service`) contendo as regras de negócio.
-
----
-
-## Configuração e Execução
-
-### Pré-requisitos
-
-- **Java 21** instalado
-- **PostgreSQL** em execução com um banco de dados criado para a aplicação
-
-### Variáveis de Ambiente
-
-O arquivo `prg04sgtm-backend/src/main/resources/application.properties` carrega automaticamente um arquivo `.env` (caso exista) e espera as seguintes variáveis de conexão com o banco:
-
-```properties
-DB_URL=jdbc:postgresql://localhost:5432/seu_banco
-DB_USERNAME=seu_usuario
-DB_PASSWORD=sua_senha
-```
-
-> **Observação:** O Hibernate está configurado com `spring.jpa.hibernate.ddl-auto=update`, criando/atualizando as tabelas automaticamente ao iniciar a aplicação.
-
-### Executando a Aplicação
-
-Acesse a pasta do projeto Maven e utilize o Maven Wrapper:
-
-**Linux / macOS:**
 ```bash
+# a partir da raiz do repositório
 cd prg04sgtm-backend
+
+# configure a conexão em .env (já suportado) ou variáveis de ambiente
+# DB_URL=jdbc:postgresql://host:5432/banco
+# DB_USERNAME=usuario
+# DB_PASSWORD=senha
+
+# sobe a API
 ./mvnw spring-boot:run
+# se o mvnw não estiver com permissão de execução: bash mvnw spring-boot:run
+
+# sobe com os dados de demonstração
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+
+# roda os testes
+./mvnw test
 ```
 
-**Windows (PowerShell / CMD):**
-```powershell
-cd prg04sgtm-backend
-.\mvnw.cmd spring-boot:run
+A API sobe por padrão em `http://localhost:8080`.
+
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+
+## Variáveis de configuração
+
+### Ambiente / infraestrutura
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `DB_URL` | — | URL JDBC do PostgreSQL |
+| `DB_USERNAME` | — | Usuário do banco |
+| `DB_PASSWORD` | — | Senha do banco |
+| `JWT_SECRET` | segredo de demo | Chave HMAC do JWT (use uma chave longa em produção) |
+| `ADMIN_LOGIN` | `admin` | Login do administrador inicial |
+| `ADMIN_SENHA` | `admin123` | Senha do administrador inicial |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | Origens do front separadas por vírgula |
+
+### Regras de negócio (`application.properties`)
+
+| Propriedade | Padrão | Descrição |
+| --- | --- | --- |
+| `iptu.valor-m2-terreno` | `500.00` | Valor do m² do terreno quando o imóvel não tem valor venal |
+| `iptu.valor-m2-construcao` | `800.00` | Valor do m² da construção quando o imóvel não tem valor venal |
+| `boleto.multa-percentual` | `2.00` | Multa única sobre boleto vencido (%) |
+| `boleto.juros-mensal-percentual` | `1.00` | Juros mensais pro rata dia (%) |
+| `app.jwt.expiration-hours` | `8` | Validade do token em horas |
+| `boleto.vencimento.cron` | `0 5 0 * * *` | Cron do job diário de vencimento |
+
+O arquivo `.env` é lido automaticamente quando presente na raiz do módulo (ou no diretório pai).
+
+## Usuário de demonstração
+
+| Login | Senha | Perfil |
+| --- | --- | --- |
+| `admin` | `admin123` | ADMIN |
+
+O administrador inicial só é criado se **não existir nenhum usuário** no banco. Senhas antigas em texto plano são migradas para BCrypt na inicialização. Os valores podem ser trocados por `ADMIN_LOGIN` / `ADMIN_SENHA`.
+
+## Autenticação
+
+1. `POST /usuarios/login` com `{"login":"admin","senha":"admin123"}`.
+2. Resposta: `{ "token": "...", "nome": "...", "nivelAcesso": "ADMIN" }`.
+3. Envie o token nas demais chamadas: `Authorization: Bearer <token>`.
+
+Tokens são stateless, assinados com HMAC e válidos por 8 horas (configurável).
+
+### Perfis e permissões
+
+| Perfil | Permissões |
+| --- | --- |
+| `ADMIN` | Tudo, inclusive gestão de usuários |
+| `FISCAL` | Criar/editar impostos e lançamentos, estornar pagamentos, ler tudo |
+| `ATENDENTE` | Cadastrar contribuintes e imóveis, registrar pagamentos, ler tudo |
+
+Quem registra pagamento (`ATENDENTE`) **não** pode estornar. O operador do pagamento vem do token, nunca do payload.
+
+## Endpoints
+
+Todas as rotas exigem autenticação, exceto `POST /usuarios/login` e as rotas do Swagger.
+
+### Usuários (`/usuarios`)
+
+| Método | Rota | Perfil |
+| --- | --- | --- |
+| POST | `/login` | público |
+| POST | `/save` | ADMIN |
+| GET | `/findall` | ADMIN |
+| GET | `/{id}` | ADMIN |
+| PUT | `/update` | ADMIN |
+| DELETE | `/delete/{id}` | ADMIN |
+
+### Contribuintes (`/contribuintes`)
+
+| Método | Rota | Perfil |
+| --- | --- | --- |
+| POST | `/save` | ADMIN, FISCAL, ATENDENTE |
+| GET | `/findall` | autenticado |
+| GET | `/{id}` | autenticado |
+| PUT | `/update` | ADMIN, FISCAL, ATENDENTE |
+| DELETE | `/delete/{id}` | ADMIN, FISCAL |
+
+### Imóveis (`/imoveis`)
+
+| Método | Rota | Perfil |
+| --- | --- | --- |
+| POST | `/save` | ADMIN, FISCAL, ATENDENTE |
+| GET | `/findall` | autenticado |
+| GET | `/{id}` | autenticado |
+| GET | `/contribuinte/{id}` | autenticado |
+| PUT | `/update` | ADMIN, FISCAL, ATENDENTE |
+| DELETE | `/delete/{id}` | ADMIN, FISCAL |
+
+### Impostos (`/impostos`)
+
+| Método | Rota | Perfil |
+| --- | --- | --- |
+| POST | `/save` | ADMIN, FISCAL |
+| GET | `/findall` | autenticado |
+| GET | `/{id}` | autenticado |
+| PUT | `/update` | ADMIN, FISCAL |
+| DELETE | `/delete/{id}` | ADMIN, FISCAL |
+
+### Lançamentos (`/lancamentos`)
+
+| Método | Rota | Perfil |
+| --- | --- | --- |
+| POST | `/save` | ADMIN, FISCAL |
+| GET | `/findall` | autenticado |
+| GET | `/{id}` | autenticado |
+| GET | `/imovel/{id}` | autenticado |
+| PUT | `/update` | ADMIN, FISCAL |
+| DELETE | `/delete/{id}` | ADMIN, FISCAL |
+
+### Boletos (`/boletos`)
+
+| Método | Rota | Perfil |
+| --- | --- | --- |
+| POST | `/save` | ADMIN, FISCAL |
+| GET | `/findall` | autenticado |
+| GET | `/{id}` | autenticado |
+| GET | `/{id}/valor-atualizado` | autenticado |
+| GET | `/pendentes` | autenticado |
+| GET | `/lancamento/{id}` | autenticado |
+| PUT | `/update` | ADMIN, FISCAL |
+| PATCH | `/{id}/status` | ADMIN, FISCAL |
+| DELETE | `/delete/{id}` | ADMIN, FISCAL |
+
+### Pagamentos (`/pagamentos`)
+
+| Método | Rota | Perfil |
+| --- | --- | --- |
+| POST | `/save` | ADMIN, FISCAL, ATENDENTE |
+| GET | `/findall` | autenticado |
+| GET | `/{id}` | autenticado |
+| GET | `/usuario/{id}` | autenticado |
+| PUT | `/update` | ADMIN |
+| DELETE | `/delete/{id}` (estorno) | ADMIN, FISCAL |
+
+### Dashboard (`/dashboard`)
+
+| Método | Rota | Perfil |
+| --- | --- | --- |
+| GET | `/resumo` | ADMIN, FISCAL |
+
+Retorna total lançado, total arrecadado, total em aberto, total vencido e quantidade de boletos por status.
+
+## Regras principais
+
+- Valores monetários, áreas e alíquotas usam `BigDecimal` (dinheiro com 2 casas, `HALF_EVEN`).
+- A soma das parcelas é exatamente igual ao total do lançamento; o resto dos centavos vai para a primeira parcela.
+- O valor venal do imóvel é usado quando maior que zero; caso contrário, é calculado pela metragem com os valores de m² configurados.
+- Boleto vencido recebe multa única + juros simples pro rata dia.
+- O pagamento exige boleto ativo, `PENDENTE`/`VENCIDO` e valor igual ao total atualizado.
+- O status `PAGO` só é definido pelo fluxo de pagamento; PATCH/PUT não podem defini-lo.
+- A baixa e o estorno usam lock pessimista e `@Version` para evitar pagamento duplicado.
+- Lançamento com boleto pago não pode ser inativado.
+- CPF/CNPJ são validados pelos dígitos verificadores e únicos entre contribuintes ativos.
+
+## Código de barras (simulado)
+
+O código de barras tem **44 dígitos numéricos** e é gerado de forma determinística a partir de ids, ano, parcela, sequência e dígito verificador módulo 11, com retry em caso de colisão.
+
+> **Atenção:** o layout é **simulado** e **não segue o padrão FEBRABAN**. Não deve ser usado para pagamento real.
+
+## Dados de demonstração (perfil `dev`)
+
+Com `-Dspring-boot.run.profiles=dev`, a aplicação cria (se ainda não existirem):
+
+- 2 contribuintes com CPF válido
+- 2 imóveis
+- 1 imposto IPTU do exercício atual
+- 2 lançamentos com boletos, sendo um boleto vencido para demonstrar juros/multa
+
+## Testes
+
+```bash
+./mvnw test
 ```
 
-### Usuário Administrador Inicial
+A suíte cobre cálculo de IPTU, parcelamento (1 a 12 parcelas), validação de CPF/CNPJ, multa/juros, e testes de integração de login, 401 sem token, 403 por perfil, pagamento de boleto vencido, pagamento duplicado, estorno e bloqueio de status `PAGO`.
 
-Ao iniciar a aplicação com o banco sem usuários ativos, a classe `ProgramInitializer` cria automaticamente um usuário administrador padrão:
-
-- **Login:** `admin`
-- **Senha:** `admin123`
-- **Nível de acesso:** `ADMIN`
-
----
-
-## Endpoints Principais da API
-
-Os recursos usam os caminhos base abaixo. Para todos eles, a listagem usa `GET /findall`,
-a criação `POST /save`, a busca individual `GET /{id}`, a atualização `PUT /update`
-(com o `id` no corpo e resposta `204 No Content`) e a exclusão lógica
-`DELETE /delete/{id}`:
-
-| Módulo | Base URL | Operações disponíveis |
-| :--- | :--- | :--- |
-| **Boletos** | `/boletos` | Rotas comuns; `PATCH /{id}/status` |
-| **Contribuintes** | `/contribuintes` | Rotas comuns |
-| **Imóveis** | `/imoveis` | Rotas comuns |
-| **Impostos** | `/impostos` | Rotas comuns |
-| **Lançamentos** | `/lancamentos` | Rotas comuns |
-| **Pagamentos** | `/pagamentos` | Rotas comuns |
-| **Usuários** | `/usuarios` | Rotas comuns; `POST /login` |
-
----
-
-## Testes e Ferramentas de API
-
-- **Executar testes automatizados:**
-  ```bash
-  cd prg04sgtm-backend
-  ./mvnw test
-  ```
-- **Testes manuais via IDE (HTTP Client):** utilize o arquivo `prg04sgtm-backend/src/test/java/br/com/ifba/testes-api.http`.
-- **Postman:** importe a coleção disponível em `prg04sgtm-backend/src/test/resources/postman/sgtm-postman-collection.json`.
+Os testes de integração usam o banco configurado no `.env` e revertem a transação ao final.

@@ -7,6 +7,7 @@ import br.com.ifba.imovel.dto.ImovelGetResponseDto;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imovel.service.ImovelIService;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * Controller REST para o gerenciamento de Imóveis.
@@ -47,6 +49,7 @@ public class ImovelController {
      * @return ResponseEntity com status 201 Created e o DTO do imóvel criado
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL','ATENDENTE')")
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -86,6 +89,13 @@ public class ImovelController {
         return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, ImovelGetResponseDto.class));
     }
 
+    @GetMapping(path = "/contribuinte/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<ImovelGetResponseDto>> findByContribuinte(@PathVariable("id") Long id) {
+        List<ImovelGetResponseDto> imoveis = objectMapperUtil.mapAll(
+                imovelService.listarPorContribuinteAtivo(id), ImovelGetResponseDto.class);
+        return ResponseEntity.status(HttpStatus.OK).body(imoveis);
+    }
+
     /**
      * Responsabilidade: Atualizar os dados de metragem, valor venal e endereço de um imóvel.
      * Status HTTP: Retorna 204 No Content; retorna 404 Not Found se não encontrado.
@@ -95,6 +105,7 @@ public class ImovelController {
      * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL','ATENDENTE')")
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -113,6 +124,7 @@ public class ImovelController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         imovelService.inativar(id);

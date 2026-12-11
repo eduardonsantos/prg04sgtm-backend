@@ -1,7 +1,9 @@
 package br.com.ifba.usuario.controller;
 
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.infrastructure.security.JwtService;
 import br.com.ifba.usuario.dto.LoginRequestDto;
+import br.com.ifba.usuario.dto.LoginResponseDto;
 import br.com.ifba.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.usuario.dto.UsuarioGetResponseDto;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * Controller REST para o gerenciamento de Usuários.
@@ -38,6 +41,8 @@ public class UsuarioController {
 
     private final ObjectMapperUtil objectMapperUtil;
 
+    private final JwtService jwtService;
+
     /**
      * Responsabilidade: Cadastrar um novo usuário com nível de acesso (ADMIN, FISCAL ou ATENDENTE).
      *
@@ -46,6 +51,7 @@ public class UsuarioController {
      * @param dto dados do usuário a ser cadastrado
      * @return ResponseEntity com status 201 Created e o DTO do usuário criado
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -63,6 +69,7 @@ public class UsuarioController {
      * @param pageable parâmetros de paginação e ordenação
      * @return ResponseEntity com status 200 OK e a página de DTOs dos usuários
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Page<UsuarioGetResponseDto>> findAll(Pageable pageable) {
         return ResponseEntity.status(HttpStatus.OK)
@@ -77,6 +84,7 @@ public class UsuarioController {
      * @param id identificador do usuário
      * @return ResponseEntity com status 200 OK ou 404 Not Found se inexistente ou inativo
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<UsuarioGetResponseDto> findById(@PathVariable("id") Long id) {
         Usuario entity = usuarioService.buscarPorId(id);
@@ -91,6 +99,7 @@ public class UsuarioController {
      * @param dto novos dados do usuário (incluindo o id)
      * @return ResponseEntity com status 204 No Content
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -108,6 +117,7 @@ public class UsuarioController {
      * @param id identificador do usuário
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> delete(@PathVariable("id") Long id) {
         usuarioService.inativar(id);
@@ -125,8 +135,12 @@ public class UsuarioController {
     @PostMapping(path = "/login",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<UsuarioGetResponseDto> login(@Valid @RequestBody LoginRequestDto dto) {
+    public ResponseEntity<LoginResponseDto> login(@Valid @RequestBody LoginRequestDto dto) {
         Usuario autenticado = usuarioService.autenticar(dto.getLogin(), dto.getSenha());
-        return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(autenticado, UsuarioGetResponseDto.class));
+        LoginResponseDto resposta = new LoginResponseDto(
+                jwtService.gerarToken(autenticado),
+                autenticado.getNome(),
+                autenticado.getNivelAcesso());
+        return ResponseEntity.status(HttpStatus.OK).body(resposta);
     }
 }

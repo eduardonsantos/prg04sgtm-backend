@@ -8,7 +8,9 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -33,14 +35,17 @@ public class Pagamento extends PersistenceEntity implements Serializable {
     @Column(nullable = false)
     private LocalDate dataPagamento;
 
-    @Column(nullable = false)
-    private Double valorPago;
+    @Column(nullable = false, precision = 15, scale = 2)
+    private BigDecimal valorPago;
 
     @Column(nullable = false)
     private String status;
 
     @Column(nullable = false)
     private Boolean ativo = true;
+
+    @Version
+    private Long version;
 
     @ManyToOne
     @JoinColumn(name = "boleto_id", nullable = false)
@@ -51,11 +56,12 @@ public class Pagamento extends PersistenceEntity implements Serializable {
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
 
-    public Boolean processarBaixaManual(BoletosPrefeitura boleto, Usuario usuario) {
+    public Boolean processarBaixaManual(BoletosPrefeitura boleto, Usuario usuario,
+            BigDecimal valorPago, LocalDate dataPagamento) {
         this.boletoPrefeitura = boleto;
         this.usuario          = usuario;
-        this.dataPagamento    = LocalDate.now();
-        this.valorPago        = boleto.getValorBoleto();
+        this.dataPagamento    = dataPagamento != null ? dataPagamento : LocalDate.now();
+        this.valorPago        = valorPago;
         this.status           = "APROVADO";
         this.ativo            = true;
 

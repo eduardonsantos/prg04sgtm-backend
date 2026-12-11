@@ -1,17 +1,21 @@
 package br.com.ifba.lancamento.service;
 
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 
 import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.repository.ImpostoRepository;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imovel.repository.ImovelRepository;
+import br.com.ifba.boleto.service.CodigoBarrasService;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.lancamento.repository.LancamentoImpostoRepository;
+import java.math.BigDecimal;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -33,6 +37,14 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
 
     private final ImpostoRepository           impostoRepository;
 
+    private final CodigoBarrasService         codigoBarrasService;
+
+    @Value("${iptu.valor-m2-terreno:500.00}")
+    private BigDecimal valorM2Terreno;
+
+    @Value("${iptu.valor-m2-construcao:800.00}")
+    private BigDecimal valorM2Construcao;
+
     private static final Logger log = LoggerFactory.getLogger(LancamentoImpostoService.class);
 
     // -------------------------------------------------------------------------
@@ -47,26 +59,41 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
 
         validarParcelas(quantidadeParcelas);
 
-        Imovel  imovel  = findImovelById(lancamento.getImovel().getId());
+        Imovel  imovel  = imovelRepository.findByIdForUpdate(lancamento.getImovel().getId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Imóvel de ID " + lancamento.getImovel().getId()
+                        + " não encontrado no banco de dados."));
         Imposto imposto = findImpostoById(lancamento.getImposto().getId());
 
         if (!imovel.getAtivo()) {
             throw new BusinessException(
                     "Não é possível lançar imposto sobre um imóvel inativo.");
         }
+        if (!Boolean.TRUE.equals(imposto.getAtivo())) {
+            throw new BusinessException(
+                    "Não é possível lançar um imposto inativo.");
+        }
 
         int anoAtual = java.time.LocalDate.now().getYear();
-        if (lancamentoRepository.existsByImovelIdAndImpostoIdAndAno(
+        if (imposto.getAnoExercicio() == null || imposto.getAnoExercicio() != anoAtual) {
+            throw new BusinessException(
+                    "O ano de exercício do imposto deve ser " + anoAtual + ".");
+        }
+        if (lancamentoRepository.existsByImovelIdAndImpostoIdAndAnoAndAtivoTrue(
                 imovel.getId(), imposto.getId(), anoAtual)) {
             throw new BusinessException(
                     "Já existe um lançamento ativo para este imóvel com este imposto no ano "
                     + anoAtual + ".");
         }
 
-        lancamento.processarLancamento(imovel, imposto);
-        lancamento.gerarBoletosPrefeitura(quantidadeParcelas);
-
+        lancamento.processarLancamento(imovel, imposto, valorM2Terreno, valorM2Construcao);
         LancamentoImposto salvo = lancamentoRepository.save(lancamento);
+        final Long lancamentoId = salvo.getId();
+        final int anoLancamento = salvo.getAno();
+        salvo.gerarBoletosPrefeitura(quantidadeParcelas, parcela ->
+                codigoBarrasService.gerar(lancamentoId, parcela, anoLancamento,
+                        imovel.getId(), imposto.getId()));
+        salvo = lancamentoRepository.save(salvo);
         log.info("LancamentoImposto ID {} salvo. Valor: R$ {}. Parcelas: {}.",
                 salvo.getId(), salvo.getValorTotalCalculado(), quantidadeParcelas);
         return salvo;
@@ -79,16 +106,26 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
     public LancamentoImposto atualizar(Long id, LancamentoImposto dadosNovos) {
         log.info("Atualizando LancamentoImposto ID: {}", id);
         if (id == null || dadosNovos == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
 
         LancamentoImposto existente = buscarPorId(id);
 
+        if (existente.getBoletos() != null && !existente.getBoletos().isEmpty()) {
+            throw new BusinessException(
+                    "Este lançamento já possui boletos emitidos. "
+                    + "Inative-o e crie um novo lançamento para alterar o imposto.");
+        }
+
         if (dadosNovos.getImposto() != null && dadosNovos.getImposto().getId() != null) {
             Imposto novoImposto = findImpostoById(dadosNovos.getImposto().getId());
+            if (!Boolean.TRUE.equals(novoImposto.getAtivo())) {
+                throw new BusinessException("Não é possível usar um imposto inativo.");
+            }
             existente.setImposto(novoImposto);
             existente.setValorTotalCalculado(
-                    novoImposto.calcularImposto(existente.getImovel()));
+                    novoImposto.calcularImposto(existente.getImovel(), valorM2Terreno, valorM2Construcao)
+                            .setScale(2, java.math.RoundingMode.HALF_EVEN));
             log.info("Imposto atualizado. Novo valor total: R$ {}",
                     existente.getValorTotalCalculado());
         }
@@ -101,12 +138,12 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
     public LancamentoImposto buscarPorId(Long id) {
         log.info("Buscando LancamentoImposto ID: {}", id);
         if (id == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         LancamentoImposto lancamento = lancamentoRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
         if (Boolean.FALSE.equals(lancamento.getAtivo())) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return lancamento;
     }
@@ -136,6 +173,16 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
         }
 
         LancamentoImposto lancamento = buscarPorId(id);
+
+        boolean possuiBoletoPago = lancamento.getBoletos() != null
+                && lancamento.getBoletos().stream()
+                        .anyMatch(boleto -> "PAGO".equals(boleto.getStatus()));
+        if (possuiBoletoPago) {
+            throw new BusinessException(
+                    "Não é possível inativar um lançamento com boleto pago. "
+                    + "Estorne o pagamento antes.");
+        }
+
         lancamento.inativar();
         lancamentoRepository.save(lancamento);
 
@@ -145,13 +192,13 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
 
     private Imovel findImovelById(Long id) {
         return imovelRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Imóvel de ID " + id + " não encontrado no banco de dados."));
     }
 
     private Imposto findImpostoById(Long id) {
         return impostoRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "Imposto de ID " + id + " não encontrado no banco de dados."));
     }
 

@@ -8,7 +8,9 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -33,8 +35,8 @@ public class BoletosPrefeitura extends PersistenceEntity implements Serializable
     @Column(nullable = false, unique = true, length = 44)
     private String numeroCodigoBarras;
 
-    @Column(nullable = false)
-    private Double valorBoleto;
+    @Column(nullable = false, precision = 15, scale = 2)
+    private BigDecimal valorBoleto;
 
     @Column(nullable = false)
     private LocalDate dataVencimento;
@@ -46,12 +48,23 @@ public class BoletosPrefeitura extends PersistenceEntity implements Serializable
     @Column(nullable = false)
     private Boolean ativo = true;
 
+    @Version
+    private Long version;
+
     @ManyToOne
     @JoinColumn(name = "lancamento_imposto_id", nullable = false)
     private LancamentoImposto lancamentoImposto;
 
     public Boolean verificarVencimento() {
         return LocalDate.now().isAfter(this.dataVencimento);
+    }
+
+    public boolean estaPago() {
+        return "PAGO".equals(this.status);
+    }
+
+    public boolean estaAtivo() {
+        return Boolean.TRUE.equals(this.ativo);
     }
 
     /**
@@ -62,10 +75,20 @@ public class BoletosPrefeitura extends PersistenceEntity implements Serializable
     }
 
     /**
-     * Transição de domínio rico: estorno/reabertura do boleto para pendente.
+     * Transição de domínio rico: estorno/reabertura do boleto.
+     * Se o boleto já venceu, volta como VENCIDO; caso contrário, PENDENTE.
      */
     public void estornar() {
-        this.status = "PENDENTE";
+        this.status = verificarVencimento() ? "VENCIDO" : "PENDENTE";
+    }
+
+    /**
+     * Marca como vencido um boleto em aberto cuja data já passou.
+     */
+    public void marcarVencido() {
+        if ("PENDENTE".equals(this.status) && verificarVencimento()) {
+            this.status = "VENCIDO";
+        }
     }
 
     /**

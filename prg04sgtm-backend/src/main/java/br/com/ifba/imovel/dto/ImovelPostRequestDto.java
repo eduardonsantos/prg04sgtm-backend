@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import java.math.BigDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -25,17 +26,17 @@ public class ImovelPostRequestDto {
     @NotNull(message = "A área do terreno é obrigatória")
     @Positive(message = "A área do terreno deve ser maior que zero")
     @JsonProperty(value = "areaTerreno")
-    private Double areaTerreno;
+    private BigDecimal areaTerreno;
 
     @NotNull(message = "A área construída é obrigatória")
     @PositiveOrZero(message = "A área construída não pode ser negativa!")
     @JsonProperty(value = "areaConstruida")
-    private Double areaConstruida;
+    private BigDecimal areaConstruida;
 
     @NotNull(message = "O valor venal é obrigatório")
     @Positive(message = "O valor venal deve ser maior que zero")
     @JsonProperty(value = "valorVenal")
-    private Double valorVenal;
+    private BigDecimal valorVenal;
 
     @NotNull(message = "O ID do contribuinte proprietário é obrigatório")
     @JsonProperty(value = "contribuinteId")

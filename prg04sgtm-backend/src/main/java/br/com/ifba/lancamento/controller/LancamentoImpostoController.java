@@ -7,6 +7,7 @@ import br.com.ifba.lancamento.dto.LancamentoImpostoGetResponseDto;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.lancamento.service.LancamentoImpostoIService;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * Controller REST para o gerenciamento de Lançamentos de Impostos.
@@ -47,6 +49,7 @@ public class LancamentoImpostoController {
      * @return ResponseEntity com status 201 Created e o DTO do lançamento criado
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -86,6 +89,13 @@ public class LancamentoImpostoController {
         return ResponseEntity.status(HttpStatus.OK).body(objectMapperUtil.map(entity, LancamentoImpostoGetResponseDto.class));
     }
 
+    @GetMapping(path = "/imovel/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<LancamentoImpostoGetResponseDto>> findByImovel(@PathVariable("id") Long id) {
+        List<LancamentoImpostoGetResponseDto> lancamentos = objectMapperUtil.mapAll(
+                lancamentoService.findByImovel(id), LancamentoImpostoGetResponseDto.class);
+        return ResponseEntity.status(HttpStatus.OK).body(lancamentos);
+    }
+
     /**
      * Responsabilidade: Atualizar as informações de cálculo ou tributo de um lançamento existente.
      * Status HTTP: Retorna 204 No Content; retorna 404 Not Found se não encontrado.
@@ -95,6 +105,7 @@ public class LancamentoImpostoController {
      * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -113,6 +124,7 @@ public class LancamentoImpostoController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         lancamentoService.inativar(id);

@@ -1,10 +1,13 @@
 package br.com.ifba.contribuinte.service;
 
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 
 import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.endereco.entity.Endereco;
 import br.com.ifba.contribuinte.repository.ContribuinteRepository;
+import br.com.ifba.imovel.repository.ImovelRepository;
+import br.com.ifba.infrastructure.util.DocumentoValidator;
 import br.com.ifba.infrastructure.util.StringUtil;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +29,8 @@ public class ContribuinteService implements ContribuinteIService {
 
     private final ContribuinteRepository contribuinteRepository;
 
+    private final ImovelRepository imovelRepository;
+
     private static final Logger log = LoggerFactory.getLogger(ContribuinteService.class);
 
     // -------------------------------------------------------------------------
@@ -39,7 +44,7 @@ public class ContribuinteService implements ContribuinteIService {
         }
         validarContribuinte(contribuinte);
 
-        Optional<Contribuinte> duplicado = contribuinteRepository.findByCpfCnpj(contribuinte.getCpfCnpj());
+        Optional<Contribuinte> duplicado = contribuinteRepository.findByCpfCnpjAndAtivoTrue(contribuinte.getCpfCnpj());
         if (duplicado.isPresent()) {
             throw new BusinessException("Este CPF/CNPJ já está cadastrado no sistema.");
         }
@@ -55,13 +60,16 @@ public class ContribuinteService implements ContribuinteIService {
     public Contribuinte atualizar(Long id, Contribuinte dadosNovos) {
         log.info("Iniciando processo de atualização de Contribuinte para o ID: {}", id);
         if (id == null || dadosNovos == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
 
         Contribuinte contribuinteExistente = buscarPorId(id);
 
+        // Normaliza/valida o documento antes de checar unicidade.
+        validarCpfCnpj(dadosNovos);
+
         // Verifica unicidade do CPF/CNPJ novo (ignora o próprio registro)
-        Optional<Contribuinte> duplicado = contribuinteRepository.findByCpfCnpj(dadosNovos.getCpfCnpj());
+        Optional<Contribuinte> duplicado = contribuinteRepository.findByCpfCnpjAndAtivoTrue(dadosNovos.getCpfCnpj());
         if (duplicado.isPresent() && !duplicado.get().getId().equals(id)) {
             throw new BusinessException("Este CPF/CNPJ já está sendo utilizado por outro contribuinte.");
         }
@@ -74,6 +82,10 @@ public class ContribuinteService implements ContribuinteIService {
 
         Endereco enderecoNovo      = dadosNovos.getEndereco();
         Endereco enderecoGerenciado = contribuinteExistente.getEndereco();
+
+        if (enderecoNovo == null) {
+            throw new BusinessException("Os dados de endereço são obrigatórios.");
+        }
 
         if (enderecoGerenciado == null) {
             // Caso raro: Contribuinte antigo sem endereço cadastrado
@@ -103,12 +115,12 @@ public class ContribuinteService implements ContribuinteIService {
         log.info("Buscando Contribuinte de ID: {}.", id);
 
         if (id == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         Contribuinte contribuinte = contribuinteRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
         if (Boolean.FALSE.equals(contribuinte.getAtivo())) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return contribuinte;
     }
@@ -126,6 +138,12 @@ public class ContribuinteService implements ContribuinteIService {
         }
 
         Contribuinte contribuinte = buscarPorId(id);
+
+        if (imovelRepository.existsByContribuinteIdAndAtivoTrue(id)) {
+            throw new BusinessException(
+                    "Não é possível inativar um contribuinte com imóveis ativos.");
+        }
+
         contribuinte.inativar();
         contribuinteRepository.save(contribuinte);
 
@@ -200,6 +218,10 @@ public class ContribuinteService implements ContribuinteIService {
         if (apenasDigitos.length() != 11 && apenasDigitos.length() != 14) {
             log.warn("Falha: CPF/CNPJ com {} dígitos.", apenasDigitos.length());
             throw new BusinessException("CPF/CNPJ inválido: informe 11 dígitos para CPF ou 14 para CNPJ.");
+        }
+        if (!DocumentoValidator.isValido(apenasDigitos)) {
+            log.warn("Falha: CPF/CNPJ com dígitos verificadores inválidos.");
+            throw new BusinessException("CPF/CNPJ inválido: dígitos verificadores não conferem.");
         }
         contribuinte.setCpfCnpj(apenasDigitos);
     }

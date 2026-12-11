@@ -1,16 +1,22 @@
 package br.com.ifba.boleto.repository;
 
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
+import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 /**
  * Repositório JPA para BoletosPrefeitura.
- * Spring Data gera as implementações automaticamente a partir dos nomes dos métodos.
  *
  * @author Sistema de Tributos
  */
@@ -24,7 +30,7 @@ public interface BoletosPrefeituraRepository extends JpaRepository<BoletosPrefei
     Page<BoletosPrefeitura> findByAtivoTrue(Pageable pageable);
 
     /** Retorna todos os boletos gerados por um lançamento específico. */
-    List<BoletosPrefeitura> findByLancamentoImpostoId(Long lancamentoId);
+    List<BoletosPrefeitura> findByLancamentoImpostoIdAndAtivoTrue(Long lancamentoId);
 
     /**
      * Retorna boletos filtrando por status e ativos.
@@ -37,4 +43,31 @@ public interface BoletosPrefeituraRepository extends JpaRepository<BoletosPrefei
      * Usado para garantir unicidade antes de salvar.
      */
     Optional<BoletosPrefeitura> findByNumeroCodigoBarras(String codigoBarras);
+
+    boolean existsByNumeroCodigoBarras(String codigoBarras);
+
+    /**
+     * Carrega o boleto com lock pessimista de escrita.
+     * Serializa baixas/estornos concorrentes do mesmo boleto.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from BoletosPrefeitura b where b.id = :id")
+    Optional<BoletosPrefeitura> findByIdForUpdate(@Param("id") Long id);
+
+    @Modifying
+    @Query("update BoletosPrefeitura b set b.status = 'VENCIDO' "
+            + "where b.ativo = true and b.status = 'PENDENTE' and b.dataVencimento < :hoje")
+    int marcarVencidos(@Param("hoje") LocalDate hoje);
+
+    @Query("select coalesce(sum(b.valorBoleto), 0) from BoletosPrefeitura b "
+            + "where b.ativo = true and b.status in ('PENDENTE', 'VENCIDO')")
+    BigDecimal somarEmAberto();
+
+    @Query("select coalesce(sum(b.valorBoleto), 0) from BoletosPrefeitura b "
+            + "where b.ativo = true and b.status = 'VENCIDO'")
+    BigDecimal somarVencido();
+
+    @Query("select b.status, count(b) from BoletosPrefeitura b "
+            + "where b.ativo = true group by b.status")
+    List<Object[]> contarPorStatus();
 }

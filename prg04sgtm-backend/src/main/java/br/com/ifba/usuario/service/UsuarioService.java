@@ -5,6 +5,7 @@
 package br.com.ifba.usuario.service;
 
 import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 
 import br.com.ifba.infrastructure.util.StringUtil;
 import br.com.ifba.usuario.entity.Usuario;
@@ -15,6 +16,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +32,8 @@ public class UsuarioService implements UsuarioIService {
 
     private final UsuarioRepository usuarioRepository;
 
+    private final PasswordEncoder passwordEncoder;
+
     private static final Logger log = LoggerFactory.getLogger(UsuarioService.class);
     @Override
     public Usuario salvar(Usuario usuario) {
@@ -41,6 +46,7 @@ public class UsuarioService implements UsuarioIService {
         if (usuarioComMesmoLogin.isPresent()) {
             throw new BusinessException("Este login já existe no sistema.");
         }
+        usuario.setSenha(passwordEncoder.encode(usuario.getSenha()));
         return usuarioRepository.save(usuario);
     }
 
@@ -48,7 +54,7 @@ public class UsuarioService implements UsuarioIService {
     public Usuario atualizar(Long id, Usuario dadosNovos) {
         log.info("Iniciando processo de atualização de cadastro para o ID: {}", id);
         if (id == null || dadosNovos == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         Usuario usuarioExistente = buscarPorId(id);
 
@@ -79,7 +85,8 @@ public class UsuarioService implements UsuarioIService {
 
         // Atualiza a senha apenas se foi digitada uma nova
         if (dadosNovos.getSenha() != null && !dadosNovos.getSenha().trim().isEmpty()) {
-            usuarioExistente.setSenha(dadosNovos.getSenha());
+            validarSenha(dadosNovos.getSenha());
+            usuarioExistente.setSenha(passwordEncoder.encode(dadosNovos.getSenha()));
         }
 
         // 4. Valida a entidade já mesclada antes de salvar
@@ -93,12 +100,12 @@ public class UsuarioService implements UsuarioIService {
         log.info("Buscando usuário de ID: {}.", id);
 
         if (id == null) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         Usuario usuario = usuarioRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Recurso não encontrado."));
+                .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
         if (Boolean.FALSE.equals(usuario.getAtivo())) {
-            throw new BusinessException("Recurso não encontrado.");
+            throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return usuario;
     }
@@ -135,15 +142,13 @@ public class UsuarioService implements UsuarioIService {
     // Método para ser usado pela tela de login
     @Override
     public Usuario autenticar(String login, String senha) {
-        Usuario usuario = usuarioRepository.findByLogin(login).orElseThrow(() -> new BusinessException("Erro: Usuário não encontrado."));
+        Usuario usuario = usuarioRepository.findByLogin(login)
+                .orElseThrow(() -> new BadCredentialsException("Credenciais inválidas."));
 
-        // NOVA VERIFICAÇÃO: Ele está ativo?
-        if (!usuario.getAtivo()) {
-            throw new BusinessException("Erro: Esta conta está inativada. Procure o administrador.");
-        }
-
-        if (!usuario.getSenha().equals(senha)) {
-            throw new BusinessException("Erro: Senha incorreta.");
+        if (!Boolean.TRUE.equals(usuario.getAtivo())
+                || senha == null
+                || !passwordEncoder.matches(senha, usuario.getSenha())) {
+            throw new BadCredentialsException("Credenciais inválidas.");
         }
 
         return usuario;
@@ -214,17 +219,20 @@ public class UsuarioService implements UsuarioIService {
             throw new BusinessException("A senha de acesso é obrigatória.");
         }
 
-        if (usuario.getSenha().length() < 6) {
-            log.warn("Validação falhou: Senha muito curta ({} caracteres).", usuario.getSenha().length());
-            throw new BusinessException("A senha deve ter no mínimo 6 caracteres.");
-        }
-
-        if (!usuario.getSenha().matches("^(?=.*[A-Za-z])(?=.*\\d).{6,}$")) {
-            log.warn("Validação falhou: Senha não atende aos critérios mínimos de complexidade.");
-            throw new BusinessException("A senha deve conter pelo menos uma letra e um número.");
-        }
-
+        validarSenha(usuario.getSenha());
 
         log.info("Validação concluída.");
+    }
+
+    private void validarSenha(String senha) {
+        if (StringUtil.isNullOrEmpty(senha)) {
+            throw new BusinessException("A senha de acesso é obrigatória.");
+        }
+        if (senha.length() < 6) {
+            throw new BusinessException("A senha deve ter no mínimo 6 caracteres.");
+        }
+        if (!senha.matches("^(?=.*[A-Za-z])(?=.*\\d).{6,}$")) {
+            throw new BusinessException("A senha deve conter pelo menos uma letra e um número.");
+        }
     }
 }
