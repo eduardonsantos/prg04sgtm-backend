@@ -67,6 +67,17 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - Job de vencimento atualiza entidades via `save`, preservando auditing (`atualizadoEm`/`atualizadoPor`) e `@Version`.
 - Testes: prorrogação em sábado/domingo/feriado, baixa com data retroativa, bloqueio de pagamento fora de ordem e de estorno fora da ordem inversa. Suíte final: 38 testes.
 
+## Etapa 8 — Integridade tributária e propriedade
+
+- `LancamentoImposto` guarda o snapshot do sujeito passivo (`contribuinte_id`), do `valorVenalCalculado` e da `aliquotaAplicada`; o `LancamentoImpostoGetResponseDto` expõe os novos campos ao final, sem remover os existentes.
+- `ImovelService.atualizar`: troca de proprietário exige ADMIN/FISCAL (`AccessDeniedException` para ATENDENTE) e é bloqueada com boletos em aberto, salvo `transferirComDebitos=true`; área e valor venal de imóvel com lançamento ativo no exercício atual também exigem ADMIN/FISCAL.
+- `valorVenal` tornou-se opcional nos DTOs de imóvel: quando ausente/zero, é calculado pela metragem (PGV) com as propriedades `iptu.valor-m2-*`.
+- `ImpostoService`: inativação e alteração de ano/alíquotas bloqueadas com lançamentos ativos; janela de exercício validada em `[anoAtual - 5, anoAtual + 1]` (CTN Art. 173).
+- `LancamentoImpostoService`: aceita `ano` opcional (default atual), valida a janela, exige igualdade com o exercício do imposto e bloqueia IPTU duplicado por imóvel/ano independentemente do imposto; atualização de imposto valida o ano do lançamento e recalcula os snapshots.
+- Parcelamento: rejeita total `<= 0` e parcela base abaixo de `iptu.parcela-minima`; `cotaUnica=true` com 1 parcela aplica `iptu.cota-unica.desconto-percentual`.
+- `BoletosPrefeituraService`: criação, edição de valor e inativação bloqueadas quando rompem a soma dos boletos ativos em relação ao total do lançamento.
+- Testes: piso mínimo de parcela, cota única, troca de proprietário com débito, edição/inativação de imposto em uso e unicidade de IPTU por imóvel/ano. Suíte final: 43 testes.
+
 ## O que ficou de fora (e por quê)
 
 - **Flyway/Liquibase e índices únicos parciais** (achado 11 e parte de 4/12/13): o projeto continua com `ddl-auto=update` sobre um banco já existente. Adotar migrations exigiria baseline do esquema atual e tratamento dos dados legados. A unicidade entre registros ativos foi garantida na camada de serviço com verificações e locks pessimistas.

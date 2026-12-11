@@ -1,6 +1,7 @@
 package br.com.ifba.lancamento.entity;
 
 import br.com.ifba.boleto.entity.BoletosPrefeitura;
+import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.infrastructure.entity.PersistenceEntity;
 import br.com.ifba.imovel.entity.Imovel;
@@ -51,6 +52,19 @@ public class LancamentoImposto extends PersistenceEntity implements Serializable
     @Column(nullable = false)
     private Boolean ativo = true;
 
+    /** Sujeito passivo à época do fato gerador (snapshot). */
+    @ManyToOne
+    @JoinColumn(name = "contribuinte_id")
+    private Contribuinte contribuinte;
+
+    /** Snapshot do valor venal usado no cálculo. */
+    @Column(name = "valor_venal_calculado", precision = 15, scale = 2)
+    private BigDecimal valorVenalCalculado;
+
+    /** Snapshot da alíquota aplicada no cálculo. */
+    @Column(name = "aliquota_aplicada", precision = 8, scale = 4)
+    private BigDecimal aliquotaAplicada;
+
     /** Rel. 5 — Qual imóvel está sendo tributado neste lançamento. */
     @ManyToOne
     @JoinColumn(name = "imovel_id", nullable = false)
@@ -65,13 +79,18 @@ public class LancamentoImposto extends PersistenceEntity implements Serializable
     private List<BoletosPrefeitura> boletos = new ArrayList<>();
 
     public void processarLancamento(Imovel imovel, Imposto imposto,
-            BigDecimal valorM2Terreno, BigDecimal valorM2Construcao) {
+            BigDecimal valorM2Terreno, BigDecimal valorM2Construcao, Integer ano) {
         this.imovel              = imovel;
         this.imposto             = imposto;
+        this.ano                 = ano != null ? ano : LocalDate.now().getYear();
+        this.dataLancamento      = LocalDate.now();
+        this.contribuinte        = imovel.getContribuinte();
+        this.valorVenalCalculado = imposto
+                .valorVenalBase(imovel, valorM2Terreno, valorM2Construcao)
+                .setScale(2, RoundingMode.HALF_EVEN);
+        this.aliquotaAplicada    = imposto.aliquotaAplicada(imovel);
         this.valorTotalCalculado = imposto.calcularImposto(imovel, valorM2Terreno, valorM2Construcao)
                 .setScale(2, RoundingMode.HALF_EVEN);
-        this.dataLancamento      = LocalDate.now();
-        this.ano                 = LocalDate.now().getYear();
     }
 
     // quantidadeParcelas número de parcelas a gerar (1–12)

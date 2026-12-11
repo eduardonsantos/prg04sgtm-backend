@@ -64,6 +64,12 @@ public interface BoletosPrefeituraRepository extends JpaRepository<BoletosPrefei
     List<BoletosPrefeitura> findByLancamentoImpostoIdAndAtivoTrueForUpdate(
             @Param("lancamentoId") Long lancamentoId);
 
+    /** Quantidade de boletos em aberto (PENDENTE/VENCIDO) de um imóvel. */
+    @Query("select count(b) from BoletosPrefeitura b "
+            + "where b.lancamentoImposto.imovel.id = :imovelId and b.ativo = true "
+            + "and b.status in ('PENDENTE', 'VENCIDO')")
+    long countEmAbertoPorImovel(@Param("imovelId") Long imovelId);
+
     @Query("select coalesce(sum(b.valorBoleto), 0) from BoletosPrefeitura b "
             + "where b.ativo = true and b.status in ('PENDENTE', 'VENCIDO')")
     BigDecimal somarEmAberto();

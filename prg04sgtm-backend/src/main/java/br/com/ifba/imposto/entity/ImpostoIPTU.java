@@ -38,24 +38,21 @@ public class ImpostoIPTU extends Imposto implements Serializable {
     @Override
     public BigDecimal calcularImposto(Imovel imovel,
             BigDecimal valorM2Terreno, BigDecimal valorM2Construcao) {
+        return valorVenalBase(imovel, valorM2Terreno, valorM2Construcao)
+                .multiply(aliquotaAplicada(imovel))
+                .divide(CEM, 2, RoundingMode.HALF_EVEN);
+    }
 
-        BigDecimal valorVenalTotal = imovel.getValorVenal();
-        if (valorVenalTotal == null || valorVenalTotal.compareTo(BigDecimal.ZERO) <= 0) {
-            valorVenalTotal = imovel.calcularValorVenal(valorM2Terreno, valorM2Construcao);
-        }
-
-        // REGRA DE NEGÓCIO DA PREFEITURA
-        // Verifica se o imóvel possui alguma construção
-        BigDecimal aliquota;
+    /**
+     * REGRA DE NEGÓCIO DA PREFEITURA: havendo construção, aplica a alíquota
+     * da construção; caso contrário, a alíquota do terreno.
+     */
+    @Override
+    public BigDecimal aliquotaAplicada(Imovel imovel) {
         if (imovel.getAreaConstruida() != null
                 && imovel.getAreaConstruida().compareTo(BigDecimal.ZERO) > 0) {
-            aliquota = this.aliquotaConstrucao;
-        } else {
-            aliquota = this.aliquotaTerreno;
+            return this.aliquotaConstrucao;
         }
-
-        return valorVenalTotal
-                .multiply(aliquota)
-                .divide(CEM, 2, RoundingMode.HALF_EVEN);
+        return this.aliquotaTerreno;
     }
 }

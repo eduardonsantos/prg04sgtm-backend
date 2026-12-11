@@ -14,6 +14,9 @@ public interface LancamentoImpostoIService {
 
     LancamentoImposto salvar(LancamentoImposto lancamento, Integer quantidadeParcelas);
 
+    LancamentoImposto salvar(LancamentoImposto lancamento, Integer quantidadeParcelas,
+            boolean cotaUnica);
+
     LancamentoImposto atualizar(Long id, LancamentoImposto lancamento);
 
     LancamentoImposto buscarPorId(Long id);

@@ -48,6 +48,24 @@ public abstract class Imposto extends PersistenceEntity implements Serializable 
             BigDecimal valorM2Terreno, BigDecimal valorM2Construcao);
 
     /**
+     * Alíquota efetivamente aplicada ao imóvel no cálculo do imposto.
+     */
+    public abstract BigDecimal aliquotaAplicada(Imovel imovel);
+
+    /**
+     * Base de cálculo (valor venal) usada no lançamento: o valor venal do
+     * imóvel quando informado; caso contrário, o cálculo pela metragem.
+     */
+    public BigDecimal valorVenalBase(Imovel imovel,
+            BigDecimal valorM2Terreno, BigDecimal valorM2Construcao) {
+        BigDecimal valorVenal = imovel.getValorVenal();
+        if (valorVenal == null || valorVenal.compareTo(BigDecimal.ZERO) <= 0) {
+            valorVenal = imovel.calcularValorVenal(valorM2Terreno, valorM2Construcao);
+        }
+        return valorVenal;
+    }
+
+    /**
      * Transição de domínio rico: inativação lógica do imposto.
      */
     public void inativar() {

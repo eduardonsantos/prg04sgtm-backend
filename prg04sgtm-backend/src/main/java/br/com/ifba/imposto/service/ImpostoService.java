@@ -10,8 +10,11 @@ import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.entity.ImpostoIPTU;
 import br.com.ifba.imposto.repository.ImpostoRepository;
+import br.com.ifba.infrastructure.util.ExercicioFiscal;
 import br.com.ifba.infrastructure.util.StringUtil;
+import br.com.ifba.lancamento.repository.LancamentoImpostoRepository;
 import java.math.BigDecimal;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +33,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class ImpostoService implements ImpostoIService {
 
     private final ImpostoRepository impostoRepository;
+
+    private final LancamentoImpostoRepository lancamentoRepository;
+
     private static final Logger log = LoggerFactory.getLogger(ImpostoService.class);
 
     @Override
@@ -49,6 +55,8 @@ public class ImpostoService implements ImpostoIService {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         Imposto impostoExistente = buscarPorId(id);
+
+        validarAlteracaoProtegida(impostoExistente, dadosNovos);
 
         impostoExistente.setDescricao(dadosNovos.getDescricao());
         impostoExistente.setAnoExercicio(dadosNovos.getAnoExercicio());
@@ -88,8 +96,43 @@ public class ImpostoService implements ImpostoIService {
     public void inativar(Long id) {
         log.info("Inativando imposto ID: {}", id);
         Imposto imposto = buscarPorId(id);
+        if (lancamentoRepository.existsByImpostoIdAndAtivoTrue(id)) {
+            throw new BusinessException(
+                    "Não é possível inativar um imposto com lançamentos ativos vinculados.");
+        }
         imposto.inativar();
         impostoRepository.save(imposto);
+    }
+
+    /**
+     * Ano de exercício e alíquotas não podem mudar depois de usados em
+     * lançamentos ativos, para preservar o histórico tributário.
+     */
+    private void validarAlteracaoProtegida(Imposto existente, Imposto novo) {
+        boolean anoAlterado =
+                !Objects.equals(existente.getAnoExercicio(), novo.getAnoExercicio());
+        boolean aliquotasAlteradas = false;
+        if (existente instanceof ImpostoIPTU iptuExistente
+                && novo instanceof ImpostoIPTU iptuNovo) {
+            aliquotasAlteradas =
+                    valorDiferente(iptuExistente.getAliquotaTerreno(),
+                            iptuNovo.getAliquotaTerreno())
+                    || valorDiferente(iptuExistente.getAliquotaConstrucao(),
+                            iptuNovo.getAliquotaConstrucao());
+        }
+        if ((anoAlterado || aliquotasAlteradas)
+                && lancamentoRepository.existsByImpostoIdAndAtivoTrue(existente.getId())) {
+            throw new BusinessException(
+                    "Não é possível alterar ano de exercício ou alíquotas de um imposto "
+                    + "com lançamentos ativos vinculados.");
+        }
+    }
+
+    private boolean valorDiferente(BigDecimal atual, BigDecimal novo) {
+        if (atual == null || novo == null) {
+            return atual != novo;
+        }
+        return atual.compareTo(novo) != 0;
     }
 
     // Validação centralizada
@@ -100,9 +143,7 @@ public class ImpostoService implements ImpostoIService {
         if (StringUtil.isNullOrEmpty(imposto.getDescricao())) {
             throw new BusinessException("A descrição do imposto é obrigatória.");
         }
-        if (imposto.getAnoExercicio() == null || imposto.getAnoExercicio() < 2000) {
-            throw new BusinessException("Informe um ano de exercício válido.");
-        }
+        ExercicioFiscal.validarJanela(imposto.getAnoExercicio());
 
         // Validação específica caso seja um IPTU
         if (imposto instanceof ImpostoIPTU ) {

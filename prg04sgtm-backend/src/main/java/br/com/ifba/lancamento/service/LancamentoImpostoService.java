@@ -11,9 +11,12 @@ import br.com.ifba.boleto.entity.BoletosPrefeitura;
 import br.com.ifba.boleto.repository.BoletosPrefeituraRepository;
 import br.com.ifba.boleto.service.CodigoBarrasService;
 import br.com.ifba.infrastructure.util.DiaUtilService;
+import br.com.ifba.infrastructure.util.ExercicioFiscal;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.lancamento.repository.LancamentoImpostoRepository;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -52,6 +55,12 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
     @Value("${iptu.valor-m2-construcao:800.00}")
     private BigDecimal valorM2Construcao;
 
+    @Value("${iptu.parcela-minima:30.00}")
+    private BigDecimal parcelaMinima;
+
+    @Value("${iptu.cota-unica.desconto-percentual:10.00}")
+    private BigDecimal cotaUnicaDescontoPercentual;
+
     private static final Logger log = LoggerFactory.getLogger(LancamentoImpostoService.class);
 
     // -------------------------------------------------------------------------
@@ -59,8 +68,16 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
     // -------------------------------------------------------------------------
     @Override
     public LancamentoImposto salvar(LancamentoImposto lancamento, Integer quantidadeParcelas) {
+        return salvar(lancamento, quantidadeParcelas, false);
+    }
+
+    @Override
+    public LancamentoImposto salvar(LancamentoImposto lancamento, Integer quantidadeParcelas,
+            boolean cotaUnica) {
         log.info("Iniciando processo de salvar LancamentoImposto.");
-        if (lancamento == null || lancamento.getId() != null) {
+        if (lancamento == null || lancamento.getId() != null
+                || lancamento.getImovel() == null || lancamento.getImovel().getId() == null
+                || lancamento.getImposto() == null || lancamento.getImposto().getId() == null) {
             throw new BusinessException("Dados inválidos para criação.");
         }
 
@@ -81,19 +98,35 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
                     "Não é possível lançar um imposto inativo.");
         }
 
-        int anoAtual = java.time.LocalDate.now().getYear();
-        if (imposto.getAnoExercicio() == null || imposto.getAnoExercicio() != anoAtual) {
+        Integer ano = lancamento.getAno() != null
+                ? lancamento.getAno()
+                : LocalDate.now().getYear();
+        ExercicioFiscal.validarJanela(ano);
+        if (imposto.getAnoExercicio() == null || !ano.equals(imposto.getAnoExercicio())) {
             throw new BusinessException(
-                    "O ano de exercício do imposto deve ser " + anoAtual + ".");
-        }
-        if (lancamentoRepository.existsByImovelIdAndImpostoIdAndAnoAndAtivoTrue(
-                imovel.getId(), imposto.getId(), anoAtual)) {
-            throw new BusinessException(
-                    "Já existe um lançamento ativo para este imóvel com este imposto no ano "
-                    + anoAtual + ".");
+                    "O ano do lançamento deve coincidir com o ano de exercício do imposto.");
         }
 
-        lancamento.processarLancamento(imovel, imposto, valorM2Terreno, valorM2Construcao);
+        if (lancamentoRepository.existsByImovelIdAndImpostoIdAndAnoAndAtivoTrue(
+                imovel.getId(), imposto.getId(), ano)) {
+            throw new BusinessException(
+                    "Já existe um lançamento ativo para este imóvel com este imposto no ano "
+                    + ano + ".");
+        }
+        if (lancamentoRepository.countIptuAtivoPorImovelEAno(imovel.getId(), ano) > 0) {
+            throw new BusinessException(
+                    "Já existe um lançamento ativo de IPTU para este imóvel no ano "
+                    + ano + ".");
+        }
+
+        lancamento.processarLancamento(
+                imovel, imposto, valorM2Terreno, valorM2Construcao, ano);
+
+        if (cotaUnica) {
+            aplicarDescontoCotaUnica(lancamento, quantidadeParcelas);
+        }
+        validarValorTotalEParcelas(lancamento.getValorTotalCalculado(), quantidadeParcelas);
+
         LancamentoImposto salvo = lancamentoRepository.save(lancamento);
         final Long lancamentoId = salvo.getId();
         final int anoLancamento = salvo.getAno();
@@ -130,10 +163,27 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
             if (!Boolean.TRUE.equals(novoImposto.getAtivo())) {
                 throw new BusinessException("Não é possível usar um imposto inativo.");
             }
+            if (novoImposto.getAnoExercicio() == null
+                    || !novoImposto.getAnoExercicio().equals(existente.getAno())) {
+                throw new BusinessException(
+                        "O ano de exercício do novo imposto deve coincidir com o ano "
+                        + "do lançamento.");
+            }
+
+            BigDecimal valorTotal = novoImposto
+                    .calcularImposto(existente.getImovel(), valorM2Terreno, valorM2Construcao)
+                    .setScale(2, RoundingMode.HALF_EVEN);
+            if (valorTotal.signum() <= 0) {
+                throw new BusinessException(
+                        "O valor total do lançamento deve ser maior que zero.");
+            }
+
             existente.setImposto(novoImposto);
-            existente.setValorTotalCalculado(
-                    novoImposto.calcularImposto(existente.getImovel(), valorM2Terreno, valorM2Construcao)
-                            .setScale(2, java.math.RoundingMode.HALF_EVEN));
+            existente.setValorTotalCalculado(valorTotal);
+            existente.setValorVenalCalculado(novoImposto
+                    .valorVenalBase(existente.getImovel(), valorM2Terreno, valorM2Construcao)
+                    .setScale(2, RoundingMode.HALF_EVEN));
+            existente.setAliquotaAplicada(novoImposto.aliquotaAplicada(existente.getImovel()));
             log.info("Imposto atualizado. Novo valor total: R$ {}",
                     existente.getValorTotalCalculado());
         }
@@ -217,6 +267,40 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
         if (parcelas == null || parcelas < 1 || parcelas > 12) {
             throw new BusinessException(
                     "O número de parcelas deve ser entre 1 e 12.");
+        }
+    }
+
+    private void aplicarDescontoCotaUnica(LancamentoImposto lancamento,
+            Integer quantidadeParcelas) {
+        if (quantidadeParcelas == null || quantidadeParcelas != 1) {
+            throw new BusinessException(
+                    "O pagamento em cota única exige exatamente 1 parcela.");
+        }
+        BigDecimal total = lancamento.getValorTotalCalculado();
+        if (total == null) {
+            return;
+        }
+        BigDecimal desconto = total.multiply(cotaUnicaDescontoPercentual)
+                .divide(new BigDecimal("100"), 2, RoundingMode.HALF_EVEN);
+        lancamento.setValorTotalCalculado(
+                total.subtract(desconto).setScale(2, RoundingMode.HALF_EVEN));
+    }
+
+    private void validarValorTotalEParcelas(BigDecimal valorTotal,
+            Integer quantidadeParcelas) {
+        if (valorTotal == null || valorTotal.signum() <= 0) {
+            throw new BusinessException(
+                    "O valor total do lançamento deve ser maior que zero.");
+        }
+        if (quantidadeParcelas != null && quantidadeParcelas > 1) {
+            BigDecimal valorBase = valorTotal.divide(
+                    BigDecimal.valueOf(quantidadeParcelas), 2, RoundingMode.DOWN);
+            if (valorBase.compareTo(parcelaMinima) < 0) {
+                throw new BusinessException(
+                        "O valor de cada parcela (R$ " + valorBase
+                        + ") não pode ser inferior ao mínimo de R$ "
+                        + parcelaMinima + ".");
+            }
         }
     }
 }

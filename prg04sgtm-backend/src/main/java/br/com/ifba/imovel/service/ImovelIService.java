@@ -15,6 +15,8 @@ public interface ImovelIService {
 
     Imovel atualizar(Long id, Imovel imovel);
 
+    Imovel atualizar(Long id, Imovel imovel, boolean transferirComDebitos);
+
     Imovel buscarPorId(Long id);
 
     Page<Imovel> findAll(Pageable pageable);

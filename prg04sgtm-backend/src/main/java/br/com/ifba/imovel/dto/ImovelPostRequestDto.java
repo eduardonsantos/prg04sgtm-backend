@@ -33,8 +33,7 @@ public class ImovelPostRequestDto {
     @JsonProperty(value = "areaConstruida")
     private BigDecimal areaConstruida;
 
-    @NotNull(message = "O valor venal é obrigatório")
-    @Positive(message = "O valor venal deve ser maior que zero")
+    @PositiveOrZero(message = "O valor venal não pode ser negativo")
     @JsonProperty(value = "valorVenal")
     private BigDecimal valorVenal;
 

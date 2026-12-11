@@ -8,8 +8,10 @@ import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.infrastructure.util.DiaUtilService;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.lancamento.repository.LancamentoImpostoRepository;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -102,6 +104,8 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
             }
         }
 
+        validarIntegridadeContabil(lancamento, null, boleto.getValorBoleto());
+
         return boletoRepository.save(boleto);
     }
 
@@ -112,6 +116,7 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         BoletosPrefeitura boletoExistente = buscarPorId(id);
+        BigDecimal valorAnterior = boletoExistente.getValorBoleto();
 
         if (boletoExistente.estaPago()) {
             throw new BusinessException(
@@ -134,6 +139,10 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
                         "O status PAGO só pode ser definido pelo fluxo de pagamento.");
             }
             boletoExistente.setStatus(dadosNovos.getStatus());
+        }
+        if (valorDiferente(valorAnterior, boletoExistente.getValorBoleto())) {
+            validarIntegridadeContabil(boletoExistente.getLancamentoImposto(),
+                    boletoExistente.getId(), boletoExistente.getValorBoleto());
         }
         return boletoRepository.save(boletoExistente);
     }
@@ -222,9 +231,45 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
                     + "Utilize o estorno de pagamento.");
         }
 
+        validarIntegridadeContabil(boleto.getLancamentoImposto(), boleto.getId(), null);
+
         boleto.inativar();
         boletoRepository.save(boleto);
         log.info("BoletosPrefeitura ID {} inativado com sucesso.", id);
+    }
+
+    /**
+     * Garante que a operação não rompe a igualdade entre a soma dos boletos
+     * ativos do lançamento e o valor total calculado.
+     */
+    private void validarIntegridadeContabil(LancamentoImposto lancamento,
+            Long boletoIdIgnorado, BigDecimal valorSubstituto) {
+        if (lancamento == null || lancamento.getValorTotalCalculado() == null) {
+            return;
+        }
+        BigDecimal soma = boletoRepository
+                .findByLancamentoImpostoIdAndAtivoTrue(lancamento.getId())
+                .stream()
+                .filter(boleto -> boletoIdIgnorado == null
+                        || !boletoIdIgnorado.equals(boleto.getId()))
+                .map(BoletosPrefeitura::getValorBoleto)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (valorSubstituto != null) {
+            soma = soma.add(valorSubstituto);
+        }
+        if (soma.compareTo(lancamento.getValorTotalCalculado()) != 0) {
+            throw new BusinessException(
+                    "A operação romperia a soma dos boletos ativos em relação "
+                    + "ao valor total do lançamento.");
+        }
+    }
+
+    private boolean valorDiferente(BigDecimal atual, BigDecimal novo) {
+        if (atual == null || novo == null) {
+            return atual != novo;
+        }
+        return atual.compareTo(novo) != 0;
     }
 
     private void validarStatus(String status) {

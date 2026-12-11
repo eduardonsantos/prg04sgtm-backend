@@ -46,6 +46,15 @@ public class LancamentoImpostoGetResponseDto {
     @JsonProperty(value = "quantidadeBoletos")
     private Integer quantidadeBoletos;
 
+    @JsonProperty(value = "contribuinteId")
+    private Long contribuinteId;
+
+    @JsonProperty(value = "valorVenalCalculado")
+    private BigDecimal valorVenalCalculado;
+
+    @JsonProperty(value = "aliquotaAplicada")
+    private BigDecimal aliquotaAplicada;
+
     public static LancamentoImpostoGetResponseDto deEntidade(LancamentoImposto lancamento) {
         if (lancamento == null) {
             return null;
@@ -59,6 +68,9 @@ public class LancamentoImpostoGetResponseDto {
             ? lancamento.getImposto().getDescricao()
             : null;
         int quantidadeBoletos = lancamento.getBoletos() != null ? lancamento.getBoletos().size() : 0;
+        Long contribuinteId = lancamento.getContribuinte() != null
+            ? lancamento.getContribuinte().getId()
+            : null;
 
         return new LancamentoImpostoGetResponseDto(
             lancamento.getId(),
@@ -70,7 +82,10 @@ public class LancamentoImpostoGetResponseDto {
             imovelInscricao,
             impostoId,
             impostoDescricao,
-            quantidadeBoletos
+            quantidadeBoletos,
+            contribuinteId,
+            lancamento.getValorVenalCalculado(),
+            lancamento.getAliquotaAplicada()
         );
     }
 }

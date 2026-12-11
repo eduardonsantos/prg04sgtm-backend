@@ -3,6 +3,7 @@ package br.com.ifba.imovel.service;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 
+import br.com.ifba.boleto.repository.BoletosPrefeituraRepository;
 import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.endereco.entity.Endereco;
 import br.com.ifba.contribuinte.repository.ContribuinteRepository;
@@ -10,14 +11,18 @@ import br.com.ifba.infrastructure.util.StringUtil;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imovel.repository.ImovelRepository;
 import br.com.ifba.lancamento.repository.LancamentoImpostoRepository;
+import br.com.ifba.usuario.service.UsuarioAutenticadoProvider;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +40,16 @@ public class ImovelService implements ImovelIService {
     private final ContribuinteRepository contribuinteRepository; // para buscar o dono do imóvel
 
     private final LancamentoImpostoRepository lancamentoRepository;
+
+    private final BoletosPrefeituraRepository boletoRepository;
+
+    private final UsuarioAutenticadoProvider usuarioAutenticadoProvider;
+
+    @Value("${iptu.valor-m2-terreno:500.00}")
+    private BigDecimal valorM2Terreno;
+
+    @Value("${iptu.valor-m2-construcao:800.00}")
+    private BigDecimal valorM2Construcao;
 
     private static final Logger log = LoggerFactory.getLogger(ImovelService.class);
 
@@ -65,12 +80,24 @@ public class ImovelService implements ImovelIService {
 
     @Override
     public Imovel atualizar(Long id, Imovel dadosNovos) {
+        return atualizar(id, dadosNovos, false);
+    }
+
+    @Override
+    public Imovel atualizar(Long id, Imovel dadosNovos, boolean transferirComDebitos) {
         log.info("Iniciando processo de atualização de Imovel para o ID: {}", id);
         if (id == null || dadosNovos == null) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
 
         Imovel imovelExistente = buscarPorId(id);
+
+        BigDecimal areaTerrenoAnterior    = imovelExistente.getAreaTerreno();
+        BigDecimal areaConstruidaAnterior = imovelExistente.getAreaConstruida();
+        BigDecimal valorVenalAnterior     = imovelExistente.getValorVenal();
+        Long contribuinteAnteriorId = imovelExistente.getContribuinte() != null
+                ? imovelExistente.getContribuinte().getId()
+                : null;
 
         // Verifica unicidade da nova inscrição imobiliária (ignora o próprio registro)
         Optional<Imovel> duplicado =
@@ -87,9 +114,21 @@ public class ImovelService implements ImovelIService {
         imovelExistente.setValorVenal(dadosNovos.getValorVenal());
 
         // Atualiza o Contribuinte se foi alterado
-        if (dadosNovos.getContribuinte() != null && dadosNovos.getContribuinte().getId() != null) {
-            Contribuinte novoContribuinte =
-                    buscarContribuintePorId(dadosNovos.getContribuinte().getId());
+        Long contribuinteNovoId = dadosNovos.getContribuinte() != null
+                ? dadosNovos.getContribuinte().getId()
+                : null;
+        if (contribuinteNovoId != null && !contribuinteNovoId.equals(contribuinteAnteriorId)) {
+            if (!podeEditarDadosFiscais()) {
+                throw new AccessDeniedException(
+                        "Somente perfis ADMIN ou FISCAL podem alterar o proprietário do imóvel.");
+            }
+            if (!transferirComDebitos
+                    && boletoRepository.countEmAbertoPorImovel(id) > 0) {
+                throw new BusinessException(
+                        "O imóvel possui boletos em aberto. Informe "
+                        + "transferirComDebitos=true para transferir a propriedade.");
+            }
+            Contribuinte novoContribuinte = buscarContribuintePorId(contribuinteNovoId);
             imovelExistente.setContribuinte(novoContribuinte);
         }
 
@@ -114,6 +153,18 @@ public class ImovelService implements ImovelIService {
         }
 
         validarImovel(imovelExistente);
+
+        boolean dadosFiscaisAlterados =
+                valorDiferente(areaTerrenoAnterior, imovelExistente.getAreaTerreno())
+                || valorDiferente(areaConstruidaAnterior, imovelExistente.getAreaConstruida())
+                || valorDiferente(valorVenalAnterior, imovelExistente.getValorVenal());
+        if (dadosFiscaisAlterados && !podeEditarDadosFiscais()
+                && lancamentoRepository.existsByImovelIdAndAnoAndAtivoTrue(
+                        id, LocalDate.now().getYear())) {
+            throw new AccessDeniedException(
+                    "Somente perfis ADMIN ou FISCAL podem alterar área ou valor venal "
+                    + "de imóvel com lançamento ativo no exercício atual.");
+        }
 
         return imovelRepository.save(imovelExistente);
     }
@@ -196,9 +247,21 @@ public class ImovelService implements ImovelIService {
             throw new BusinessException("A área construída não pode ser negativa.");
         }
 
-        // Valor venal
+        // Valor venal: opcional; quando ausente/zero, calcula pela metragem (PGV).
         if (imovel.getValorVenal() == null
                 || imovel.getValorVenal().compareTo(BigDecimal.ZERO) <= 0) {
+            boolean temArea = (imovel.getAreaTerreno() != null
+                        && imovel.getAreaTerreno().signum() > 0)
+                    || (imovel.getAreaConstruida() != null
+                        && imovel.getAreaConstruida().signum() > 0);
+            if (!temArea) {
+                throw new BusinessException(
+                        "Informe o valor venal ou ao menos uma área maior que zero.");
+            }
+            imovel.setValorVenal(
+                    imovel.calcularValorVenal(valorM2Terreno, valorM2Construcao));
+        }
+        if (imovel.getValorVenal().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("O valor venal deve ser maior que zero.");
         }
 
@@ -211,6 +274,22 @@ public class ImovelService implements ImovelIService {
         validarEndereco(imovel.getEndereco());
 
         log.info("Validação de Imovel concluída com sucesso.");
+    }
+
+    private boolean podeEditarDadosFiscais() {
+        String nivel = usuarioAutenticadoProvider.get().getNivelAcesso();
+        if (nivel == null) {
+            return false;
+        }
+        String normalizado = nivel.trim().toUpperCase();
+        return "ADMIN".equals(normalizado) || "FISCAL".equals(normalizado);
+    }
+
+    private boolean valorDiferente(BigDecimal atual, BigDecimal novo) {
+        if (atual == null || novo == null) {
+            return atual != novo;
+        }
+        return atual.compareTo(novo) != 0;
     }
 
     private Contribuinte buscarContribuintePorId(Long contribuinteId) {

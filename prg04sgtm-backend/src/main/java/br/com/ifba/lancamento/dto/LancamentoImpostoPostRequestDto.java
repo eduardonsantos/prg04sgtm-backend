@@ -30,8 +30,15 @@ public class LancamentoImpostoPostRequestDto {
     @JsonProperty(value = "quantidadeParcelas")
     private Integer quantidadeParcelas;
 
+    @JsonProperty(value = "ano")
+    private Integer ano;
+
+    @JsonProperty(value = "cotaUnica")
+    private Boolean cotaUnica;
+
     public LancamentoImposto paraEntidade() {
         LancamentoImposto lancamento = new LancamentoImposto();
+        lancamento.setAno(this.ano);
         if (this.imovelId != null) {
             Imovel imovel = new Imovel();
             imovel.setId(this.imovelId);

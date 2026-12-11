@@ -6,6 +6,8 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -37,7 +39,22 @@ public interface LancamentoImpostoRepository extends JpaRepository<LancamentoImp
 
     boolean existsByImovelIdAndAtivoTrue(Long imovelId);
 
-    @org.springframework.data.jpa.repository.Query(
+    boolean existsByImovelIdAndAnoAndAtivoTrue(Long imovelId, Integer ano);
+
+    boolean existsByImpostoIdAndAtivoTrue(Long impostoId);
+
+    /**
+     * Duplicidade de IPTU ativo para o mesmo imóvel e ano, independentemente
+     * do imposto utilizado.
+     */
+    @Query("select count(l) from LancamentoImposto l "
+            + "where l.imovel.id = :imovelId and l.ano = :ano and l.ativo = true "
+            + "and type(l.imposto) = ImpostoIPTU")
+    long countIptuAtivoPorImovelEAno(
+            @Param("imovelId") Long imovelId,
+            @Param("ano") Integer ano);
+
+    @Query(
             "select coalesce(sum(l.valorTotalCalculado), 0) from LancamentoImposto l "
             + "where l.ativo = true")
     BigDecimal somarTotalLancado();

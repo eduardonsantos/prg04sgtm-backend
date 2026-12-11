@@ -111,7 +111,8 @@ public class ImovelController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> atualizar(@Valid @RequestBody ImovelPutRequestDto dto) {
         Imovel entity = objectMapperUtil.map(dto, Imovel.class);
-        imovelService.atualizar(dto.getId(), entity);
+        imovelService.atualizar(dto.getId(), entity,
+                Boolean.TRUE.equals(dto.getTransferirComDebitos()));
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 

@@ -2,6 +2,7 @@ package br.com.ifba.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -19,6 +20,7 @@ import br.com.ifba.contribuinte.entity.Contribuinte;
 import br.com.ifba.contribuinte.service.ContribuinteIService;
 import br.com.ifba.endereco.entity.Endereco;
 import br.com.ifba.imovel.entity.Imovel;
+import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.imovel.service.ImovelIService;
 import br.com.ifba.imposto.entity.ImpostoIPTU;
 import br.com.ifba.imposto.service.ImpostoIService;
@@ -53,6 +55,8 @@ import org.springframework.transaction.annotation.Transactional;
 class ApiIntegrationTest {
 
     private static final String CPF_VALIDO = "52998224725";
+
+    private static final String CPF_VALIDO_2 = "11144477735";
 
     @Autowired
     private MockMvc mockMvc;
@@ -289,6 +293,101 @@ class ApiIntegrationTest {
                 .andExpect(status().isNoContent());
     }
 
+    @Test
+    void bloqueiaParcelamentoAbaixoDoPisoMinimo() {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        Imovel imovel = criarImovel(criarContribuinte(CPF_VALIDO), sufixo);
+        ImpostoIPTU imposto = criarImposto(sufixo);
+
+        // Valor total 100,00: 12 parcelas de 8,33 ficam abaixo do piso de 30,00.
+        BusinessException erro = assertThrows(BusinessException.class,
+                () -> salvarLancamento(novoLancamento(imovel, imposto), 12));
+        assertTrue(erro.getMessage().contains("mínimo"));
+    }
+
+    @Test
+    void aplicaDescontoDeCotaUnica() {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        Imovel imovel = criarImovel(criarContribuinte(CPF_VALIDO), sufixo);
+        ImpostoIPTU imposto = criarImposto(sufixo);
+
+        LancamentoImposto lancamento = lancamentoService.salvar(
+                novoLancamento(imovel, imposto), 1, true);
+
+        // 10% sobre 100,00 => 90,00, refletido no boleto único.
+        assertEquals(0, new BigDecimal("90.00")
+                .compareTo(lancamento.getValorTotalCalculado()));
+        assertEquals(1, lancamento.getBoletos().size());
+        assertEquals(0, new BigDecimal("90.00")
+                .compareTo(lancamento.getBoletos().get(0).getValorBoleto()));
+    }
+
+    @Test
+    void bloqueiaTrocaDeProprietarioComDebitoEmAberto() throws Exception {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        Imovel imovel = criarImovel(criarContribuinte(CPF_VALIDO), sufixo);
+        ImpostoIPTU imposto = criarImposto(sufixo);
+        salvarLancamento(novoLancamento(imovel, imposto), 1);
+
+        Contribuinte novoProprietario = criarContribuinte(CPF_VALIDO_2);
+
+        // ATENDENTE não pode trocar o proprietário.
+        mockMvc.perform(put("/imoveis/update")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoAtualizacaoImovel(imovel, novoProprietario.getId(), false)))
+                .andExpect(status().isForbidden());
+
+        // FISCAL pode, mas não com débito em aberto sem autorização explícita.
+        mockMvc.perform(put("/imoveis/update")
+                        .header("Authorization", "Bearer " + tokenFiscal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoAtualizacaoImovel(imovel, novoProprietario.getId(), false)))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/imoveis/update")
+                        .header("Authorization", "Bearer " + tokenFiscal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoAtualizacaoImovel(imovel, novoProprietario.getId(), true)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void bloqueiaEdicaoEInativacaoDeImpostoComLancamentoAtivo() throws Exception {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        Imovel imovel = criarImovel(criarContribuinte(CPF_VALIDO), sufixo);
+        ImpostoIPTU imposto = criarImposto(sufixo);
+        salvarLancamento(novoLancamento(imovel, imposto), 1);
+
+        mockMvc.perform(put("/impostos/update")
+                        .header("Authorization", "Bearer " + tokenFiscal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"id":%d,"descricao":"%s","anoExercicio":%d,
+                                 "aliquotaTerreno":2.0000,"aliquotaConstrucao":2.0000}
+                                """.formatted(imposto.getId(), imposto.getDescricao(),
+                                imposto.getAnoExercicio())))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(delete("/impostos/delete/{id}", imposto.getId())
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void bloqueiaSegundoIptuAtivoParaMesmoImovelEAno() {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        Imovel imovel = criarImovel(criarContribuinte(CPF_VALIDO), sufixo);
+        ImpostoIPTU primeiro = criarImposto(sufixo);
+        salvarLancamento(novoLancamento(imovel, primeiro), 1);
+
+        ImpostoIPTU segundo = criarImposto(sufixo + "B");
+
+        BusinessException erro = assertThrows(BusinessException.class,
+                () -> salvarLancamento(novoLancamento(imovel, segundo), 1));
+        assertTrue(erro.getMessage().contains("IPTU"));
+    }
+
     private String login(String login, String senha) throws Exception {
         String resposta = mockMvc.perform(post("/usuarios/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -321,16 +420,24 @@ class ApiIntegrationTest {
 
     private LancamentoImposto criarLancamento(int quantidadeParcelas) {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        Contribuinte contribuinte = criarContribuinte(CPF_VALIDO);
+        Imovel imovel = criarImovel(contribuinte, sufixo);
+        ImpostoIPTU imposto = criarImposto(sufixo);
+        return salvarLancamento(novoLancamento(imovel, imposto), quantidadeParcelas);
+    }
 
+    private Contribuinte criarContribuinte(String cpf) {
         Contribuinte contribuinte = new Contribuinte();
         contribuinte.setNome("Contribuinte Teste");
-        contribuinte.setCpfCnpj(CPF_VALIDO);
+        contribuinte.setCpfCnpj(cpf);
         contribuinte.setTelefone("71999990000");
         contribuinte.setEmail("teste@example.com");
         contribuinte.setAtivo(true);
         contribuinte.setEndereco(criarEndereco());
-        contribuinte = contribuinteService.salvar(contribuinte);
+        return contribuinteService.salvar(contribuinte);
+    }
 
+    private Imovel criarImovel(Contribuinte contribuinte, String sufixo) {
         Imovel imovel = new Imovel();
         imovel.setInscricaoImobiliaria("IT-" + sufixo);
         imovel.setAreaTerreno(new BigDecimal("100.00"));
@@ -339,21 +446,57 @@ class ApiIntegrationTest {
         imovel.setAtivo(true);
         imovel.setContribuinte(contribuinte);
         imovel.setEndereco(criarEndereco());
-        imovel = imovelService.salvar(imovel);
+        return imovelService.salvar(imovel);
+    }
 
+    private ImpostoIPTU criarImposto(String sufixo) {
         ImpostoIPTU imposto = new ImpostoIPTU();
         imposto.setDescricao("IPTU Teste " + sufixo);
         imposto.setAnoExercicio(LocalDate.now().getYear());
         imposto.setAliquotaTerreno(new BigDecimal("1.0000"));
         imposto.setAliquotaConstrucao(new BigDecimal("1.0000"));
         imposto.setAtivo(true);
-        imposto = (ImpostoIPTU) impostoService.salvar(imposto);
+        return (ImpostoIPTU) impostoService.salvar(imposto);
+    }
 
+    private LancamentoImposto novoLancamento(Imovel imovel, ImpostoIPTU imposto) {
         LancamentoImposto lancamento = new LancamentoImposto();
         lancamento.setImovel(imovel);
         lancamento.setImposto(imposto);
         lancamento.setAtivo(true);
+        return lancamento;
+    }
+
+    private LancamentoImposto salvarLancamento(LancamentoImposto lancamento,
+            int quantidadeParcelas) {
         return lancamentoService.salvar(lancamento, quantidadeParcelas);
+    }
+
+    private String corpoAtualizacaoImovel(Imovel imovel, Long contribuinteId,
+            boolean transferirComDebitos) {
+        return """
+                {
+                  "id": %d,
+                  "inscricaoImobiliaria": "%s",
+                  "areaTerreno": %s,
+                  "areaConstruida": %s,
+                  "valorVenal": %s,
+                  "contribuinteId": %d,
+                  "transferirComDebitos": %s,
+                  "endereco": {
+                    "logradouro": "Rua de Teste",
+                    "numero": "1",
+                    "bairro": "Centro",
+                    "cidade": "Salvador",
+                    "estado": "BA",
+                    "cep": "40000000"
+                  }
+                }
+                """.formatted(imovel.getId(), imovel.getInscricaoImobiliaria(),
+                imovel.getAreaTerreno().toPlainString(),
+                imovel.getAreaConstruida().toPlainString(),
+                imovel.getValorVenal().toPlainString(),
+                contribuinteId, transferirComDebitos);
     }
 
     private List<BoletosPrefeitura> parcelasOrdenadas(LancamentoImposto lancamento) {

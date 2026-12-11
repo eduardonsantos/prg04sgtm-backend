@@ -52,7 +52,7 @@ class DtoEntityMappingTest {
         assertEquals("Rua das Flores", imovel.getEndereco().getLogradouro());
 
         LancamentoImposto lancamento = objectMapperUtil.map(
-            new LancamentoImpostoPostRequestDto(42L, 7L, 12),
+            new LancamentoImpostoPostRequestDto(42L, 7L, 12, null, false),
             LancamentoImposto.class
         );
         assertEquals(42L, lancamento.getImovel().getId());

@@ -37,8 +37,7 @@ public class ImovelPutRequestDto {
     @JsonProperty(value = "areaConstruida")
     private BigDecimal areaConstruida;
 
-    @NotNull(message = "O valor venal é obrigatório")
-    @Positive(message = "O valor venal deve ser maior que zero")
+    @PositiveOrZero(message = "O valor venal não pode ser negativo")
     @JsonProperty(value = "valorVenal")
     private BigDecimal valorVenal;
 
@@ -50,6 +49,9 @@ public class ImovelPutRequestDto {
     @Valid
     @JsonProperty(value = "endereco")
     private EnderecoDto endereco;
+
+    @JsonProperty(value = "transferirComDebitos")
+    private Boolean transferirComDebitos;
 
     public Imovel paraEntidade() {
         Imovel imovel = new Imovel();

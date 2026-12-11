@@ -142,7 +142,9 @@ public class SpringClient {
         LancamentoImpostoPostRequestDto dto = new LancamentoImpostoPostRequestDto(
                 1L,
                 1L,
-                12
+                12,
+                null,
+                false
         );
         String postResponse = webClient.post()
                 .uri("/lancamentos/save")
