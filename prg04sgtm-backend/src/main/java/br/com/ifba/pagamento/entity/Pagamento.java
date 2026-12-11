@@ -7,6 +7,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.io.Serializable;
@@ -45,11 +46,21 @@ public class Pagamento extends PersistenceEntity implements Serializable {
     private Boolean ativo = true;
 
     @Version
-    private Long version;
+    private Long version = 0L;
 
     @ManyToOne
     @JoinColumn(name = "boleto_id", nullable = false)
     private BoletosPrefeitura boletoPrefeitura;
+
+    @PrePersist
+    void aplicarDefaults() {
+        if (this.ativo == null) {
+            this.ativo = true;
+        }
+        if (this.version == null) {
+            this.version = 0L;
+        }
+    }
 
     // Rel. 8 — lado filho: usuário operador que registrou o pagamento
     @ManyToOne

@@ -73,7 +73,7 @@ public class ImpostoService implements ImpostoIService {
         }
         Imposto imposto = impostoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
-        if (Boolean.FALSE.equals(imposto.getAtivo())) {
+        if (!Boolean.TRUE.equals(imposto.getAtivo())) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return imposto;

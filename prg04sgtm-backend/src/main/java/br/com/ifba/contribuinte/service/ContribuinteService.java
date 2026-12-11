@@ -119,7 +119,7 @@ public class ContribuinteService implements ContribuinteIService {
         }
         Contribuinte contribuinte = contribuinteRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
-        if (Boolean.FALSE.equals(contribuinte.getAtivo())) {
+        if (!Boolean.TRUE.equals(contribuinte.getAtivo())) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return contribuinte;

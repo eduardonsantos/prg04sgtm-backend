@@ -45,15 +45,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Optional<Usuario> usuarioOpt = usuarioRepository.findByLogin(login);
                 if (usuarioOpt.isPresent() && Boolean.TRUE.equals(usuarioOpt.get().getAtivo())) {
                     Usuario usuario = usuarioOpt.get();
-                    UsernamePasswordAuthenticationToken authentication =
-                            new UsernamePasswordAuthenticationToken(
-                                    usuario.getLogin(),
-                                    null,
-                                    List.of(new SimpleGrantedAuthority(
-                                            "ROLE_" + usuario.getNivelAcesso())));
-                    authentication.setDetails(
-                            new WebAuthenticationDetailsSource().buildDetails(request));
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    String nivelAcesso = usuario.getNivelAcesso();
+                    if (nivelAcesso != null && !nivelAcesso.isBlank()) {
+                        String authority = "ROLE_" + nivelAcesso.trim().toUpperCase();
+                        UsernamePasswordAuthenticationToken authentication =
+                                new UsernamePasswordAuthenticationToken(
+                                        usuario.getLogin(),
+                                        null,
+                                        List.of(new SimpleGrantedAuthority(authority)));
+                        authentication.setDetails(
+                                new WebAuthenticationDetailsSource().buildDetails(request));
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                    }
                 }
             } catch (JwtException | IllegalArgumentException exception) {
                 SecurityContextHolder.clearContext();

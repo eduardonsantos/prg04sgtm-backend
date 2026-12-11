@@ -7,6 +7,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.io.Serializable;
@@ -49,13 +50,26 @@ public class BoletosPrefeitura extends PersistenceEntity implements Serializable
     private Boolean ativo = true;
 
     @Version
-    private Long version;
+    private Long version = 0L;
 
     @ManyToOne
     @JoinColumn(name = "lancamento_imposto_id", nullable = false)
     private LancamentoImposto lancamentoImposto;
 
+    @PrePersist
+    void aplicarDefaults() {
+        if (this.ativo == null) {
+            this.ativo = true;
+        }
+        if (this.version == null) {
+            this.version = 0L;
+        }
+    }
+
     public Boolean verificarVencimento() {
+        if (this.dataVencimento == null) {
+            return false;
+        }
         return LocalDate.now().isAfter(this.dataVencimento);
     }
 

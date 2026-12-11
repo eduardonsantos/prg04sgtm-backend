@@ -128,7 +128,7 @@ public class ImovelService implements ImovelIService {
         }
         Imovel imovel = imovelRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
-        if (Boolean.FALSE.equals(imovel.getAtivo())) {
+        if (!Boolean.TRUE.equals(imovel.getAtivo())) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return imovel;

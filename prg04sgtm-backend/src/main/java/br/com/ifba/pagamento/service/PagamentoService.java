@@ -149,7 +149,7 @@ public class PagamentoService implements PagamentoIService {
         }
         Pagamento pagamento = pagamentoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
-        if (Boolean.FALSE.equals(pagamento.getAtivo())) {
+        if (!Boolean.TRUE.equals(pagamento.getAtivo())) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return pagamento;

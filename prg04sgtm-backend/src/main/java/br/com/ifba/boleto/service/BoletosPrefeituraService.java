@@ -139,7 +139,7 @@ public class BoletosPrefeituraService implements BoletosPrefeituraIService {
         }
         BoletosPrefeitura boleto = boletoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
-        if (Boolean.FALSE.equals(boleto.getAtivo())) {
+        if (!Boolean.TRUE.equals(boleto.getAtivo())) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return boleto;

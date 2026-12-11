@@ -65,7 +65,7 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
                         + " não encontrado no banco de dados."));
         Imposto imposto = findImpostoById(lancamento.getImposto().getId());
 
-        if (!imovel.getAtivo()) {
+        if (!Boolean.TRUE.equals(imovel.getAtivo())) {
             throw new BusinessException(
                     "Não é possível lançar imposto sobre um imóvel inativo.");
         }
@@ -142,7 +142,7 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
         }
         LancamentoImposto lancamento = lancamentoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
-        if (Boolean.FALSE.equals(lancamento.getAtivo())) {
+        if (!Boolean.TRUE.equals(lancamento.getAtivo())) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return lancamento;

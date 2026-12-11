@@ -49,6 +49,14 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - Testes de integração (`ApiIntegrationTest`): login e ausência de senha na resposta, 401 sem token, 403 por perfil, pagamento de boleto vencido com juros/multa, pagamento duplicado bloqueado, estorno único e bloqueio de `PAGO` via PATCH/PUT.
 - Suíte final: 23 testes, todos passando.
 
+## Etapa 6 — Blindagem de runtime
+
+- `BoletosPrefeitura` e `Pagamento`: `version` inicia em `0L`, `ativo` em `true` e `@PrePersist` normaliza valores legados nulos.
+- `BoletosPrefeitura.verificarVencimento()` retorna `false` quando `dataVencimento` é nulo.
+- Todos os `buscarPorId` só retornam registros com `Boolean.TRUE.equals(ativo)` (nulo ou `false` viram 404); checagens como `!imovel.getAtivo()` foram trocadas por `Boolean.TRUE.equals(...)`.
+- `JwtAuthenticationFilter` normaliza `nivelAcesso` com `trim().toUpperCase()` e não autentica perfil nulo/em branco.
+- Testes de regressão em `RuntimeGuardsTest`; suíte final: 28 testes, todos passando.
+
 ## O que ficou de fora (e por quê)
 
 - **Flyway/Liquibase e índices únicos parciais** (achado 11 e parte de 4/12/13): o projeto continua com `ddl-auto=update` sobre um banco já existente. Adotar migrations exigiria baseline do esquema atual e tratamento dos dados legados. A unicidade entre registros ativos foi garantida na camada de serviço com verificações e locks pessimistas.

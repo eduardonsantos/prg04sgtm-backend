@@ -104,7 +104,7 @@ public class UsuarioService implements UsuarioIService {
         }
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
-        if (Boolean.FALSE.equals(usuario.getAtivo())) {
+        if (!Boolean.TRUE.equals(usuario.getAtivo())) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         return usuario;
