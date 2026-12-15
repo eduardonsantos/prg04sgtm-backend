@@ -60,12 +60,12 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 ## Etapa 7 — Regras temporais e ordem de parcelas
 
 - `DiaUtilService`/`DiaUtil`: vencimentos prorrogados para o próximo dia útil (sábado, domingo e feriados), aplicados na geração das parcelas, no cálculo de atraso, em `verificarVencimento()` e no job de vencimento. Feriados nacionais fixos, o estadual da Bahia (02/07) e os móveis (Carnaval, Sexta-feira Santa e Corpus Christi) são calculados por ano a partir da Páscoa (Meeus/Jones/Butcher); feriados municipais vêm de `IPTU_FERIADOS_MUNICIPAIS` (`MM-dd`, todos os anos) e datas avulsas de `IPTU_FERIADOS` (`yyyy-MM-dd`).
-- `BoletoValorService.calcular(boleto, dataReferencia)`: multa/juros calculados na data de referência; a baixa usa o `dataPagamento` do DTO (default hoje) e a consulta usa hoje, devolvendo o status efetivo `VENCIDO` mesmo antes do job rodar.
+- `BoletoValorService.calcular(boleto, dataReferencia)`: multa/juros calculados na data de referência; a baixa exige `dataPagamento` igual a hoje (fuso `America/Bahia`) e a consulta usa hoje, devolvendo o status efetivo `VENCIDO` mesmo antes do job rodar.
 - `numeroParcela` em `BoletosPrefeitura` e no `BoletosPrefeituraGetResponseDto` (1..N na geração; registros legados inferidos por vencimento e id).
 - Pagamento bloqueado se houver parcela anterior em aberto; estorno bloqueado se houver parcela posterior paga (ordem inversa).
 - `PATCH /boletos/{id}/status` não reabre como `PENDENTE` boleto com vencimento útil ultrapassado; inativação de lançamento usa lock pessimista nas parcelas.
 - Job de vencimento atualiza entidades via `save`, preservando auditing (`atualizadoEm`/`atualizadoPor`) e `@Version`.
-- Testes: prorrogação em sábado/domingo/feriado, baixa com data retroativa, bloqueio de pagamento fora de ordem e de estorno fora da ordem inversa. Suíte final: 38 testes.
+- Testes: prorrogação em sábado/domingo/feriado, baixa com data de hoje, bloqueio de pagamento fora de ordem e de estorno fora da ordem inversa. Suíte final: 38 testes.
 
 ## Etapa 8 — Integridade tributária e propriedade
 
@@ -90,6 +90,12 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - `GET /pagamentos/{id}` passa a retornar pagamentos estornados para ADMIN, FISCAL e ATENDENTE.
 - Duplo estorno retorna 400 com a mensagem `"Pagamento já estornado"`. O bloco inalcançável de verificação foi removido e a regra passou para a busca usada pelas operações de escrita.
 - Testes de integração cobrem a listagem sem e com `incluirEstornados` e o duplo estorno; suíte final: 64 testes.
+
+## Etapa 11 — Data de pagamento somente hoje
+
+- `POST /pagamentos/save` rejeita `dataPagamento` diferente da data atual no fuso `America/Bahia` com 400 e a mensagem `"A data do pagamento deve ser a data de hoje"`; quando o campo é omitido, a data usada é a de hoje nesse mesmo fuso.
+- A validação `@PastOrPresent` foi removida do DTO para que datas passadas e futuras retornem a mesma mensagem de negócio.
+- Testes de integração cobrem data retroativa e data futura; suíte final: 65 testes.
 
 ## O que ficou de fora (e por quê)
 

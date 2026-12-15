@@ -12,6 +12,7 @@ import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.service.UsuarioAutenticadoProvider;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -47,6 +48,12 @@ public class PagamentoService implements PagamentoIService {
 
     private static final String MOTIVO_ESTORNO_PADRAO = "Estorno administrativo";
 
+    /** Fuso oficial do município: a data do pagamento é sempre a de hoje na Bahia. */
+    private static final ZoneId FUSO_BAHIA = ZoneId.of("America/Bahia");
+
+    private static final String MENSAGEM_DATA_PAGAMENTO =
+            "A data do pagamento deve ser a data de hoje";
+
     private static final Logger log = LoggerFactory.getLogger(PagamentoService.class);
 
     // -------------------------------------------------------------------------
@@ -63,6 +70,12 @@ public class PagamentoService implements PagamentoIService {
         }
         if (pagamento.getValorPago() == null || pagamento.getValorPago().signum() <= 0) {
             throw new BusinessException("O valor pago deve ser maior que zero.");
+        }
+
+        LocalDate hoje = LocalDate.now(FUSO_BAHIA);
+        if (pagamento.getDataPagamento() != null
+                && !hoje.equals(pagamento.getDataPagamento())) {
+            throw new BusinessException(MENSAGEM_DATA_PAGAMENTO);
         }
         normalizarMeioPagamento(pagamento);
 
@@ -119,7 +132,7 @@ public class PagamentoService implements PagamentoIService {
 
         LocalDate dataPagamento = pagamento.getDataPagamento() != null
                 ? pagamento.getDataPagamento()
-                : LocalDate.now();
+                : hoje;
 
         ValorAtualizadoBoletoDto valorAtualizado =
                 boletoValorService.calcular(boleto, dataPagamento);

@@ -249,7 +249,7 @@ Retorna total lançado, total arrecadado, total em aberto, total vencido e quant
 - A soma das parcelas é exatamente igual ao total do lançamento; o resto dos centavos vai para a primeira parcela.
 - O valor venal do imóvel é usado quando maior que zero; caso contrário, é calculado pela metragem com os valores de m² configurados.
 - Boleto vencido recebe multa única + juros simples pro rata dia.
-- O pagamento exige boleto ativo, `PENDENTE`/`VENCIDO` e valor igual ao total atualizado.
+- O pagamento exige boleto ativo, `PENDENTE`/`VENCIDO`, valor igual ao total atualizado e `dataPagamento` igual a hoje (fuso `America/Bahia`); omitir a data usa hoje.
 - O status `PAGO` só é definido pelo fluxo de pagamento; PATCH/PUT não podem defini-lo.
 - A baixa e o estorno usam lock pessimista e `@Version` para evitar pagamento duplicado.
 - Lançamento com boleto pago não pode ser inativado.

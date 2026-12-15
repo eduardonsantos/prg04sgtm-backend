@@ -5,7 +5,6 @@ import br.com.ifba.pagamento.entity.Pagamento;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -29,7 +28,6 @@ public class PagamentoPostRequestDto {
     @JsonProperty(value = "valorPago")
     private BigDecimal valorPago;
 
-    @PastOrPresent(message = "A data do pagamento não pode ser futura")
     @JsonProperty(value = "dataPagamento")
     private LocalDate dataPagamento;
 

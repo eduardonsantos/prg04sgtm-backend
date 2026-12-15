@@ -35,6 +35,7 @@ import br.com.ifba.usuario.service.UsuarioIService;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -340,21 +341,37 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void baixaComDataPagamentoRetroativaUsaDataInformada() throws Exception {
-        BoletosPrefeitura boleto = criarBoletoVencido();
-        LocalDate dataRetroativa = boleto.getDataVencimento();
+    void rejeitaDataPagamentoRetroativa() throws Exception {
+        BoletosPrefeitura boleto = parcelasOrdenadas(criarLancamento(1)).get(0);
+        LocalDate ontem = LocalDate.now(ZoneId.of("America/Bahia")).minusDays(1);
 
-        // Se os encargos fossem calculados na data atual, o valor original seria
-        // rejeitado; aceitar comprova que a data informada foi usada.
         mockMvc.perform(post("/pagamentos/save")
                         .header("Authorization", "Bearer " + tokenAtendente)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"boletoId": %d, "valorPago": %s, "dataPagamento": "%s"}
                                 """.formatted(boleto.getId(),
-                                boleto.getValorBoleto().toPlainString(), dataRetroativa)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.dataPagamento").value(dataRetroativa.toString()));
+                                boleto.getValorBoleto().toPlainString(), ontem)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("A data do pagamento deve ser a data de hoje"));
+    }
+
+    @Test
+    void rejeitaDataPagamentoFutura() throws Exception {
+        BoletosPrefeitura boleto = parcelasOrdenadas(criarLancamento(1)).get(0);
+        LocalDate amanha = LocalDate.now(ZoneId.of("America/Bahia")).plusDays(1);
+
+        mockMvc.perform(post("/pagamentos/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"boletoId": %d, "valorPago": %s, "dataPagamento": "%s"}
+                                """.formatted(boleto.getId(),
+                                boleto.getValorBoleto().toPlainString(), amanha)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("A data do pagamento deve ser a data de hoje"));
     }
 
     @Test
