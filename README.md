@@ -117,6 +117,8 @@ docker run --rm -p 8080:8080 --env-file .env -e SPRING_PROFILES_ACTIVE=prod sgtm
 
 Healthcheck: `GET /actuator/health` (não exige autenticação).
 
+Depois do deploy, siga o [`DEPLOY_CHECKLIST.md`](prg04sgtm-backend/DEPLOY_CHECKLIST.md) (login, contribuintes, imóvel com coordenadas, lançamento, pagamento, estorno e mapa).
+
 ## Usuário de demonstração
 
 | Login | Senha | Perfil |
