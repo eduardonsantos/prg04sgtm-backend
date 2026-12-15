@@ -35,3 +35,6 @@ build/
 ### Environment Variables ###
 .env
 *.env
+
+### Perfil local (padroes de desenvolvimento, versionado de proposito) ###
+!src/main/resources/application-local.properties

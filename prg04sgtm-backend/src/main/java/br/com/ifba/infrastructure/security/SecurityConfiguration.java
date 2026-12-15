@@ -53,6 +53,7 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(authorize -> authorize
                     .requestMatchers(HttpMethod.POST, "/usuarios/login").permitAll()
                     .requestMatchers("/error",
+                            "/actuator/health",
                             "/v3/api-docs/**",
                             "/swagger-ui/**",
                             "/swagger-ui.html").permitAll()

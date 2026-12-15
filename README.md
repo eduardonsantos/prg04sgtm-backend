@@ -48,10 +48,12 @@ A API sobe por padrão em `http://localhost:8080`.
 | `DB_URL` | — | URL JDBC do PostgreSQL |
 | `DB_USERNAME` | — | Usuário do banco |
 | `DB_PASSWORD` | — | Senha do banco |
-| `JWT_SECRET` | segredo de demo | Chave HMAC do JWT (use uma chave longa em produção) |
+| `JWT_SECRET` | demo (só no perfil `local`) | Chave HMAC do JWT; **obrigatória no perfil `prod`** |
 | `ADMIN_LOGIN` | `admin` | Login do administrador inicial |
-| `ADMIN_SENHA` | `admin123` | Senha do administrador inicial |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | Origens do front separadas por vírgula |
+| `ADMIN_SENHA` | `admin123` (só no perfil `local`) | Senha do administrador inicial; **obrigatória no perfil `prod`** |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` (perfil `local`) | Origens do front separadas por vírgula |
+| `IPTU_FERIADOS` | vazio | Feriados (`yyyy-MM-dd`, separados por vírgula) para prorrogação de vencimento |
+| `TZ` | `America/Bahia` (imagem Docker) | Fuso horário da JVM/container |
 
 ### Regras de negócio (`application.properties`)
 
@@ -64,7 +66,56 @@ A API sobe por padrão em `http://localhost:8080`.
 | `app.jwt.expiration-hours` | `8` | Validade do token em horas |
 | `boleto.vencimento.cron` | `0 5 0 * * *` | Cron do job diário de vencimento |
 
-O arquivo `.env` é lido automaticamente quando presente na raiz do módulo (ou no diretório pai).
+O arquivo `.env` é lido automaticamente quando presente na raiz do módulo (ou no diretório pai). Há um modelo sem valores reais em `.env.example`.
+
+## Deploy
+
+Em produção use o perfil `prod` (`SPRING_PROFILES_ACTIVE=prod`). Nesse perfil:
+
+- `JWT_SECRET` e `ADMIN_SENHA` **não têm valor padrão** — se faltarem, a aplicação falha ao subir (evita subir com `admin123` e segredo de demo).
+- Swagger/OpenAPI ficam desativados (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
+- `CORS_ALLOWED_ORIGINS` vazio significa nenhuma origem cross-origin liberada.
+
+O perfil `local` continua com os padrões de desenvolvimento e é o `spring.profiles.default`, então rodar sem variáveis de perfil não muda nada no dia a dia. O perfil `dev` (dados de demonstração) inclui o `local` automaticamente.
+
+### Variáveis obrigatórias
+
+| Variável | Obrigatória em `prod` | Exemplo |
+| --- | --- | --- |
+| `SPRING_PROFILES_ACTIVE` | sim | `prod` |
+| `DB_URL` | sim | `jdbc:postgresql://host:5432/banco?sslmode=require` |
+| `DB_USERNAME` | sim | `app_user` |
+| `DB_PASSWORD` | sim | `senha-forte` |
+| `JWT_SECRET` | **sim** | `openssl rand -base64 48` |
+| `ADMIN_LOGIN` | não (padrão `admin`) | `admin` |
+| `ADMIN_SENHA` | **sim** | `senha-forte-do-admin` |
+| `CORS_ALLOWED_ORIGINS` | sim (senão nenhuma origem é aceita) | `https://meu-app.vercel.app` |
+| `IPTU_FERIADOS` | não | `2026-02-16,2026-02-17` |
+| `TZ` | não (padrão `America/Bahia`) | `America/Bahia` |
+
+Exemplo de CORS liberando o front na Vercel:
+
+```properties
+CORS_ALLOWED_ORIGINS=https://meu-app.vercel.app
+```
+
+Para liberar mais de uma origem, separe por vírgula (sem barra no final):
+
+```properties
+CORS_ALLOWED_ORIGINS=https://meu-app.vercel.app,https://admin.meu-app.com
+```
+
+### Docker
+
+O `Dockerfile` na raiz do módulo faz build multi-stage (Maven + JRE 21 Alpine) e roda como usuário não-root:
+
+```bash
+cd prg04sgtm-backend
+docker build -t sgtm-backend .
+docker run --rm -p 8080:8080 --env-file .env -e SPRING_PROFILES_ACTIVE=prod sgtm-backend
+```
+
+Healthcheck: `GET /actuator/health` (não exige autenticação).
 
 ## Usuário de demonstração
 

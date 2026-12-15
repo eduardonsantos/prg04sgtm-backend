@@ -1,0 +1,26 @@
+# Artefatos de build
+target/
+build/
+
+# Controle de versão
+.git/
+.gitignore
+.gitattributes
+
+# Segredos / variáveis de ambiente
+.env
+.env.*
+*.env
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+
+# Wrapper do Maven (a imagem usa o mvn do estágio de build)
+mvnw
+mvnw.cmd
+.mvn/
+
+# Documentação
+*.md
