@@ -112,6 +112,8 @@ public class ImovelService implements ImovelIService {
         imovelExistente.setAreaTerreno(dadosNovos.getAreaTerreno());
         imovelExistente.setAreaConstruida(dadosNovos.getAreaConstruida());
         imovelExistente.setValorVenal(dadosNovos.getValorVenal());
+        imovelExistente.setLatitude(dadosNovos.getLatitude());
+        imovelExistente.setLongitude(dadosNovos.getLongitude());
 
         // Atualiza o Contribuinte se foi alterado
         Long contribuinteNovoId = dadosNovos.getContribuinte() != null
@@ -270,6 +272,9 @@ public class ImovelService implements ImovelIService {
             throw new BusinessException("O imóvel deve estar associado a um contribuinte.");
         }
 
+        // Coordenadas geográficas (opcionais)
+        validarCoordenadas(imovel.getLatitude(), imovel.getLongitude());
+
         // Endereço
         validarEndereco(imovel.getEndereco());
 
@@ -302,6 +307,15 @@ public class ImovelService implements ImovelIService {
         return contribuinte;
     }
 
+
+    private void validarCoordenadas(Double latitude, Double longitude) {
+        if (latitude != null && (!Double.isFinite(latitude) || latitude < -90.0 || latitude > 90.0)) {
+            throw new BusinessException("A latitude deve estar entre -90.0 e 90.0.");
+        }
+        if (longitude != null && (!Double.isFinite(longitude) || longitude < -180.0 || longitude > 180.0)) {
+            throw new BusinessException("A longitude deve estar entre -180.0 e 180.0.");
+        }
+    }
 
     // Valida Endereco (mesmo padrão de ContribuinteService)
     private void validarEndereco(Endereco endereco) {

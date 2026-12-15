@@ -64,11 +64,13 @@ public class DemoDataInitializer implements CommandLineRunner {
 
         Imovel casa = imovelService.salvar(criarImovel(
                 "DEMO-001", "120.00", "80.00", "250000.00", maria,
-                "Rua das Flores", "10", "Centro", "Salvador", "BA", "40000000"));
+                "Rua das Flores", "10", "Centro", "Salvador", "BA", "40000000",
+                -11.1325, -42.1135));
 
         Imovel terreno = imovelService.salvar(criarImovel(
                 "DEMO-002", "300.00", "0.00", "180000.00", joao,
-                "Avenida Central", "250", "Comércio", "Salvador", "BA", "40000001"));
+                "Avenida Central", "250", "Comércio", "Salvador", "BA", "40000001",
+                -11.1338, -42.1148));
 
         ImpostoIPTU iptu = new ImpostoIPTU();
         iptu.setDescricao("IPTU Urbano " + LocalDate.now().getYear());
@@ -114,13 +116,16 @@ public class DemoDataInitializer implements CommandLineRunner {
 
     private Imovel criarImovel(String inscricao, String areaTerreno, String areaConstruida,
             String valorVenal, Contribuinte contribuinte, String logradouro, String numero,
-            String bairro, String cidade, String estado, String cep) {
+            String bairro, String cidade, String estado, String cep,
+            Double latitude, Double longitude) {
         Imovel imovel = new Imovel();
         imovel.setInscricaoImobiliaria(inscricao);
         imovel.setAreaTerreno(new BigDecimal(areaTerreno));
         imovel.setAreaConstruida(new BigDecimal(areaConstruida));
         imovel.setValorVenal(new BigDecimal(valorVenal));
         imovel.setAtivo(true);
+        imovel.setLatitude(latitude);
+        imovel.setLongitude(longitude);
         imovel.setContribuinte(contribuinte);
         imovel.setEndereco(criarEndereco(logradouro, numero, bairro, cidade, estado, cep));
         return imovel;

@@ -5,6 +5,8 @@ import br.com.ifba.endereco.dto.EnderecoDto;
 import br.com.ifba.imovel.entity.Imovel;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -53,6 +55,16 @@ public class ImovelPutRequestDto {
     @JsonProperty(value = "transferirComDebitos")
     private Boolean transferirComDebitos;
 
+    @DecimalMin(value = "-90.0", message = "A latitude deve estar entre -90.0 e 90.0")
+    @DecimalMax(value = "90.0", message = "A latitude deve estar entre -90.0 e 90.0")
+    @JsonProperty(value = "latitude")
+    private Double latitude;
+
+    @DecimalMin(value = "-180.0", message = "A longitude deve estar entre -180.0 e 180.0")
+    @DecimalMax(value = "180.0", message = "A longitude deve estar entre -180.0 e 180.0")
+    @JsonProperty(value = "longitude")
+    private Double longitude;
+
     public Imovel paraEntidade() {
         Imovel imovel = new Imovel();
         imovel.setInscricaoImobiliaria(this.inscricaoImobiliaria);
@@ -60,6 +72,8 @@ public class ImovelPutRequestDto {
         imovel.setAreaConstruida(this.areaConstruida);
         imovel.setValorVenal(this.valorVenal);
         imovel.setAtivo(true);
+        imovel.setLatitude(this.latitude);
+        imovel.setLongitude(this.longitude);
         if (this.contribuinteId != null) {
             Contribuinte contribuinte = new Contribuinte();
             contribuinte.setId(this.contribuinteId);

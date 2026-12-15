@@ -43,6 +43,12 @@ public class ImovelGetResponseDto {
     @JsonProperty(value = "endereco")
     private EnderecoDto endereco;
 
+    @JsonProperty(value = "latitude")
+    private Double latitude;
+
+    @JsonProperty(value = "longitude")
+    private Double longitude;
+
     public static ImovelGetResponseDto deEntidade(Imovel imovel) {
         if (imovel == null) {
             return null;
@@ -58,7 +64,9 @@ public class ImovelGetResponseDto {
             imovel.getAtivo(),
             contribuinteId,
             contribuinteNome,
-            EnderecoDto.deEntidade(imovel.getEndereco())
+            EnderecoDto.deEntidade(imovel.getEndereco()),
+            imovel.getLatitude(),
+            imovel.getLongitude()
         );
     }
 }

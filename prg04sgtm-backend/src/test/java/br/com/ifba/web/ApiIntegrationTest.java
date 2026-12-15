@@ -1,5 +1,6 @@
 package br.com.ifba.web;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -431,6 +432,178 @@ class ApiIntegrationTest {
         BusinessException erro = assertThrows(BusinessException.class,
                 () -> salvarLancamento(novoLancamento(imovel, segundo), 1));
         assertTrue(erro.getMessage().contains("IPTU"));
+    }
+
+    @Test
+    void salvaEAtualizaImovelComGeorreferenciamentoEOpcionalidade() throws Exception {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        Contribuinte contribuinte = criarContribuinte(CPF_VALIDO);
+
+        String respostaComCoordenadas = mockMvc.perform(post("/imoveis/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "inscricaoImobiliaria": "GEO-%s",
+                                  "areaTerreno": 150.00,
+                                  "areaConstruida": 90.00,
+                                  "valorVenal": 200000.00,
+                                  "contribuinteId": %d,
+                                  "latitude": -11.1325,
+                                  "longitude": -42.1135,
+                                  "endereco": {
+                                    "logradouro": "Praça da Matriz",
+                                    "numero": "10",
+                                    "bairro": "Centro",
+                                    "cidade": "Central",
+                                    "estado": "BA",
+                                    "cep": "44940000"
+                                  }
+                                }
+                                """.formatted(sufixo, contribuinte.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.latitude").value(-11.1325))
+                .andExpect(jsonPath("$.longitude").value(-42.1135))
+                .andReturn().getResponse().getContentAsString();
+
+        Long imovelId = ((Number) JsonPath.read(respostaComCoordenadas, "$.id")).longValue();
+
+        mockMvc.perform(put("/imoveis/update")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "id": %d,
+                                  "inscricaoImobiliaria": "GEO-%s",
+                                  "areaTerreno": 150.00,
+                                  "areaConstruida": 90.00,
+                                  "valorVenal": 200000.00,
+                                  "contribuinteId": %d,
+                                  "latitude": -11.1340,
+                                  "longitude": -42.1150,
+                                  "endereco": {
+                                    "logradouro": "Praça da Matriz",
+                                    "numero": "10",
+                                    "bairro": "Centro",
+                                    "cidade": "Central",
+                                    "estado": "BA",
+                                    "cep": "44940000"
+                                  }
+                                }
+                                """.formatted(imovelId, sufixo, contribuinte.getId())))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/imoveis/{id}", imovelId)
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.latitude").value(-11.134))
+                .andExpect(jsonPath("$.longitude").value(-42.115));
+
+        // Retrocompatibilidade: cadastro sem latitude e longitude continua válido.
+        mockMvc.perform(post("/imoveis/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "inscricaoImobiliaria": "LEG-%s",
+                                  "areaTerreno": 120.00,
+                                  "areaConstruida": 60.00,
+                                  "valorVenal": 150000.00,
+                                  "contribuinteId": %d,
+                                  "endereco": {
+                                    "logradouro": "Rua Antiga",
+                                    "numero": "20",
+                                    "bairro": "Centro",
+                                    "cidade": "Salvador",
+                                    "estado": "BA",
+                                    "cep": "40000000"
+                                  }
+                                }
+                                """.formatted(sufixo, contribuinte.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.latitude").value(nullValue()))
+                .andExpect(jsonPath("$.longitude").value(nullValue()));
+    }
+
+    @Test
+    void rejeitaCoordenadasForaDoIntervaloPermitido() throws Exception {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        Contribuinte contribuinte = criarContribuinte(CPF_VALIDO);
+        Imovel existente = criarImovel(contribuinte, sufixo);
+
+        mockMvc.perform(post("/imoveis/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "inscricaoImobiliaria": "INV-LAT-%s",
+                                  "areaTerreno": 100.00,
+                                  "areaConstruida": 50.00,
+                                  "valorVenal": 100000.00,
+                                  "contribuinteId": %d,
+                                  "latitude": -90.5,
+                                  "longitude": -42.1135,
+                                  "endereco": {
+                                    "logradouro": "Rua Teste",
+                                    "numero": "1",
+                                    "bairro": "Centro",
+                                    "cidade": "Central",
+                                    "estado": "BA",
+                                    "cep": "44940000"
+                                  }
+                                }
+                                """.formatted(sufixo, contribuinte.getId())))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/imoveis/save")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "inscricaoImobiliaria": "INV-LON-%s",
+                                  "areaTerreno": 100.00,
+                                  "areaConstruida": 50.00,
+                                  "valorVenal": 100000.00,
+                                  "contribuinteId": %d,
+                                  "latitude": -11.1325,
+                                  "longitude": 180.5,
+                                  "endereco": {
+                                    "logradouro": "Rua Teste",
+                                    "numero": "1",
+                                    "bairro": "Centro",
+                                    "cidade": "Central",
+                                    "estado": "BA",
+                                    "cep": "44940000"
+                                  }
+                                }
+                                """.formatted(sufixo, contribuinte.getId())))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/imoveis/update")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "id": %d,
+                                  "inscricaoImobiliaria": "%s",
+                                  "areaTerreno": 100.00,
+                                  "areaConstruida": 50.00,
+                                  "valorVenal": 10000.00,
+                                  "contribuinteId": %d,
+                                  "latitude": 91.0,
+                                  "longitude": -181.0,
+                                  "endereco": {
+                                    "logradouro": "Rua Teste",
+                                    "numero": "1",
+                                    "bairro": "Centro",
+                                    "cidade": "Central",
+                                    "estado": "BA",
+                                    "cep": "44940000"
+                                  }
+                                }
+                                """.formatted(existente.getId(), existente.getInscricaoImobiliaria(),
+                                contribuinte.getId())))
+                .andExpect(status().isBadRequest());
     }
 
     private String login(String login, String senha) throws Exception {

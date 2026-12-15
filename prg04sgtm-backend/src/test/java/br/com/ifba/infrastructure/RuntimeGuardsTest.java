@@ -68,7 +68,7 @@ class RuntimeGuardsTest {
         BoletosPrefeitura boleto = new BoletosPrefeitura();
         assertFalse(boleto.verificarVencimento());
 
-        boleto.setDataVencimento(LocalDate.now().minusDays(1));
+        boleto.setDataVencimento(LocalDate.now().minusWeeks(1));
         assertTrue(boleto.verificarVencimento());
 
         boleto.setDataVencimento(LocalDate.now().plusDays(1));

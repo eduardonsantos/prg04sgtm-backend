@@ -48,6 +48,12 @@ public class Imovel extends PersistenceEntity implements Serializable {
     @Column(nullable = false)
     private Boolean ativo = true;
 
+    @Column(nullable = true)
+    private Double latitude;
+
+    @Column(nullable = true)
+    private Double longitude;
+
     // Cada imóvel possui seu próprio endereço
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "endereco_id", referencedColumnName = "id")
