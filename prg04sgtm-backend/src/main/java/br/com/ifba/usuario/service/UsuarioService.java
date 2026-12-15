@@ -260,9 +260,11 @@ public class UsuarioService implements UsuarioIService {
         String nivel = usuario.getNivelAcesso().trim().toUpperCase();
         usuario.setNivelAcesso(nivel);
 
-        if (!nivel.equals("ADMIN") && !nivel.equals("FISCAL") && !nivel.equals("ATENDENTE")) {
+        if (!nivel.equals("ADMIN") && !nivel.equals("GERENTE")
+                && !nivel.equals("FISCAL") && !nivel.equals("ATENDENTE")) {
             log.error("Alerta de Segurança: Tentativa de injetar perfil inválido: '{}'.", nivel);
-            throw new BusinessException("Nível de acesso inválido! Escolha entre: ADMIN, FISCAL ou ATENDENTE.");
+            throw new BusinessException(
+                    "Nível de acesso inválido! Escolha entre: ADMIN, GERENTE, FISCAL ou ATENDENTE.");
         }
 
 

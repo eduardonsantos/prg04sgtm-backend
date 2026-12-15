@@ -56,7 +56,7 @@ A API sobe por padrão em `http://localhost:8080`.
 | `ADMIN_FORCAR_SENHA` | `false` | Redefine a senha do admin a cada subida quando `true` |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` (perfil `local`) | Origens do front separadas por vírgula |
 | `IPTU_FERIADOS` | vazio | Feriados avulsos (`yyyy-MM-dd`, separados por vírgula) para prorrogação de vencimento |
-| `IPTU_FERIADOS_MUNICIPAIS` | vazio | Feriados municipais recorrentes (`MM-dd`, separados por vírgula), aplicados a todos os anos |
+| `IPTU_FERIADOS_MUNICIPAIS` | `05-06,08-12` | Feriados municipais recorrentes (`MM-dd`, separados por vírgula), aplicados a todos os anos; padrão Central-BA |
 | `TZ` | `America/Bahia` (imagem Docker) | Fuso horário da JVM/container |
 
 ### Regras de negócio (`application.properties`)
@@ -98,7 +98,7 @@ O perfil `local` é o `spring.profiles.default`, mas também não traz credencia
 | `ADMIN_FORCAR_SENHA` | não (padrão `false`) | `true` apenas ao trocar a senha |
 | `CORS_ALLOWED_ORIGINS` | sim (senão nenhuma origem é aceita) | `https://meu-app.vercel.app` |
 | `IPTU_FERIADOS` | não | `2026-02-16,2026-02-17` (datas avulsas) |
-| `IPTU_FERIADOS_MUNICIPAIS` | não | `06-13,09-18` (feriados municipais de Central-BA) |
+| `IPTU_FERIADOS_MUNICIPAIS` | não | `05-06,08-12` (feriados municipais de Central-BA) |
 | `TZ` | não (padrão `America/Bahia`) | `America/Bahia` |
 
 Exemplo de CORS liberando o front na Vercel:
@@ -148,10 +148,11 @@ Tokens são stateless, assinados com HMAC e válidos por 8 horas (configurável)
 | Perfil | Permissões |
 | --- | --- |
 | `ADMIN` | Tudo, inclusive gestão de usuários |
-| `FISCAL` | Criar/editar impostos e lançamentos, estornar pagamentos, ler tudo |
+| `GERENTE` | Mesmas operações do `FISCAL` + criar/editar/inativar impostos |
+| `FISCAL` | Consultar impostos; criar/editar lançamentos, estornar pagamentos, ler tudo |
 | `ATENDENTE` | Cadastrar contribuintes e imóveis, registrar pagamentos, ler tudo |
 
-Quem registra pagamento (`ATENDENTE`) **não** pode estornar. O operador do pagamento vem do token, nunca do payload.
+Quem registra pagamento (`ATENDENTE`) **não** pode estornar. O operador do pagamento vem do token, nunca do payload. Apenas `ADMIN` e `GERENTE` criam, editam ou inativam impostos; `FISCAL` e `ATENDENTE` apenas consultam.
 
 Na gestão de usuários, ninguém altera o próprio perfil nem desativa a própria conta, e o último `ADMIN` ativo não pode ser rebaixado ou desativado. A conta raiz `admin` continua protegida contra renomeação, rebaixamento e inativação.
 
@@ -174,74 +175,74 @@ Todas as rotas exigem autenticação, exceto `POST /usuarios/login` e as rotas d
 
 | Método | Rota | Perfil |
 | --- | --- | --- |
-| POST | `/save` | ADMIN, FISCAL, ATENDENTE |
+| POST | `/save` | ADMIN, GERENTE, FISCAL, ATENDENTE |
 | GET | `/findall` | autenticado |
 | GET | `/{id}` | autenticado |
-| PUT | `/update` | ADMIN, FISCAL, ATENDENTE |
-| DELETE | `/delete/{id}` | ADMIN, FISCAL |
+| PUT | `/update` | ADMIN, GERENTE, FISCAL, ATENDENTE |
+| DELETE | `/delete/{id}` | ADMIN, GERENTE, FISCAL |
 
 ### Imóveis (`/imoveis`)
 
 | Método | Rota | Perfil |
 | --- | --- | --- |
-| POST | `/save` | ADMIN, FISCAL, ATENDENTE |
+| POST | `/save` | ADMIN, GERENTE, FISCAL, ATENDENTE |
 | GET | `/findall` | autenticado |
 | GET | `/{id}` | autenticado |
 | GET | `/contribuinte/{id}` | autenticado |
-| PUT | `/update` | ADMIN, FISCAL, ATENDENTE |
-| DELETE | `/delete/{id}` | ADMIN, FISCAL |
+| PUT | `/update` | ADMIN, GERENTE, FISCAL, ATENDENTE |
+| DELETE | `/delete/{id}` | ADMIN, GERENTE, FISCAL |
 
 ### Impostos (`/impostos`)
 
 | Método | Rota | Perfil |
 | --- | --- | --- |
-| POST | `/save` | ADMIN, FISCAL |
+| POST | `/save` | ADMIN, GERENTE |
 | GET | `/findall` | autenticado |
 | GET | `/{id}` | autenticado |
-| PUT | `/update` | ADMIN, FISCAL |
-| DELETE | `/delete/{id}` | ADMIN, FISCAL |
+| PUT | `/update` | ADMIN, GERENTE |
+| DELETE | `/delete/{id}` | ADMIN, GERENTE |
 
 ### Lançamentos (`/lancamentos`)
 
 | Método | Rota | Perfil |
 | --- | --- | --- |
-| POST | `/save` | ADMIN, FISCAL |
+| POST | `/save` | ADMIN, GERENTE, FISCAL |
 | GET | `/findall` | autenticado |
 | GET | `/{id}` | autenticado |
 | GET | `/imovel/{id}` | autenticado |
-| PUT | `/update` | ADMIN, FISCAL |
-| DELETE | `/delete/{id}` | ADMIN, FISCAL |
+| PUT | `/update` | ADMIN, GERENTE, FISCAL |
+| DELETE | `/delete/{id}` | ADMIN, GERENTE, FISCAL |
 
 ### Boletos (`/boletos`)
 
 | Método | Rota | Perfil |
 | --- | --- | --- |
-| POST | `/save` | ADMIN, FISCAL |
+| POST | `/save` | ADMIN, GERENTE, FISCAL |
 | GET | `/findall` | autenticado |
 | GET | `/{id}` | autenticado |
 | GET | `/{id}/valor-atualizado` | autenticado |
 | GET | `/pendentes` | autenticado |
 | GET | `/lancamento/{id}` | autenticado |
-| PUT | `/update` | ADMIN, FISCAL |
-| PATCH | `/{id}/status` | ADMIN, FISCAL |
-| DELETE | `/delete/{id}` | ADMIN, FISCAL |
+| PUT | `/update` | ADMIN, GERENTE, FISCAL |
+| PATCH | `/{id}/status` | ADMIN, GERENTE, FISCAL |
+| DELETE | `/delete/{id}` | ADMIN, GERENTE, FISCAL |
 
 ### Pagamentos (`/pagamentos`)
 
 | Método | Rota | Perfil |
 | --- | --- | --- |
-| POST | `/save` | ADMIN, FISCAL, ATENDENTE |
+| POST | `/save` | ADMIN, GERENTE, FISCAL, ATENDENTE |
 | GET | `/findall` (`?incluirEstornados=true` inclui estornos) | autenticado |
 | GET | `/{id}` | autenticado |
 | GET | `/usuario/{id}` | autenticado |
 | PUT | `/update` | ADMIN |
-| DELETE | `/delete/{id}` (estorno) | ADMIN, FISCAL |
+| DELETE | `/delete/{id}` (estorno) | ADMIN, GERENTE, FISCAL |
 
 ### Dashboard (`/dashboard`)
 
 | Método | Rota | Perfil |
 | --- | --- | --- |
-| GET | `/resumo` | ADMIN, FISCAL |
+| GET | `/resumo` | ADMIN, GERENTE, FISCAL |
 
 Retorna total lançado, total arrecadado, total em aberto, total vencido e quantidade de boletos por status.
 

@@ -113,6 +113,15 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - Confirmado por teste que `GET /pagamentos/findall?incluirEstornados=true` retorna `motivoEstorno`, `estornadoPor` e `estornadoEm`.
 - Testes de integração cobrem IPTU duplicado no cadastro, edição do próprio IPTU, edição para exercício ocupado e duplicidade de lançamento por tipo. Suíte final: 72 testes.
 
+## Etapa 14 — Perfil GERENTE, RBAC de impostos e feriados de Central-BA
+
+- Perfil `GERENTE` adicionado aos níveis aceitos (o projeto representa o perfil como `String`, sem enum): DTOs de usuário e validação central do `UsuarioService`.
+- `ImpostoController`: criação, edição e inativação restritas a `ADMIN` e `GERENTE`; `FISCAL` passa a ter apenas consulta, como `ATENDENTE`. O `ImpostoService` reforça a mesma regra para chamadas autenticadas.
+- `GERENTE` recebeu as mesmas permissões operacionais do `FISCAL` nos controllers de imóveis, lançamentos, pagamentos e contribuintes (também boletos e dashboard), incluindo a edição de dados fiscais do imóvel no `ImovelService`.
+- Gestão de usuários permanece exclusiva do `ADMIN`.
+- `IPTU_FERIADOS_MUNICIPAIS` passa a ter fallback `05-06,08-12` (Central-BA) em `application.properties` e `application-prod.properties`, mantendo a variável de ambiente como sobrescrita; teste cobre 2027-05-06 e 2027-08-12.
+- Testes de integração: `FISCAL` recebe 403 ao criar/editar/inativar imposto e `GERENTE` executa as três ações. Suíte final: 74 testes.
+
 ## O que ficou de fora (e por quê)
 
 - **Flyway/Liquibase e índices únicos parciais** (achado 11 e parte de 4/12/13): o projeto continua com `ddl-auto=update` sobre um banco já existente. Adotar migrations exigiria baseline do esquema atual e tratamento dos dados legados. A unicidade entre registros ativos foi garantida na camada de serviço com verificações e locks pessimistas.

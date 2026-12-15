@@ -14,12 +14,18 @@ import br.com.ifba.infrastructure.util.ExercicioFiscal;
 import br.com.ifba.infrastructure.util.StringUtil;
 import br.com.ifba.lancamento.repository.LancamentoImpostoRepository;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,12 +44,17 @@ public class ImpostoService implements ImpostoIService {
 
     private static final Logger log = LoggerFactory.getLogger(ImpostoService.class);
 
+    /** Perfis autorizados a criar, editar e inativar impostos. */
+    private static final List<String> PERFIS_GESTORES_IMPOSTO =
+            List.of("ROLE_ADMIN", "ROLE_GERENTE");
+
     @Override
     public Imposto salvar(Imposto imposto) {
         log.info("Salvando novo imposto.");
         if (imposto == null || imposto.getId() != null) {
             throw new BusinessException("Dados inválidos para criação.");
         }
+        validarPermissaoGestaoImposto();
         validarImposto(imposto);
         validarIptuUnicoPorExercicio(imposto);
         return impostoRepository.save(imposto);
@@ -55,6 +66,7 @@ public class ImpostoService implements ImpostoIService {
         if (id == null || dadosNovos == null) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
+        validarPermissaoGestaoImposto();
         Imposto impostoExistente = buscarPorId(id);
 
         validarAlteracaoProtegida(impostoExistente, dadosNovos);
@@ -97,6 +109,7 @@ public class ImpostoService implements ImpostoIService {
     @Override
     public void inativar(Long id) {
         log.info("Inativando imposto ID: {}", id);
+        validarPermissaoGestaoImposto();
         Imposto imposto = buscarPorId(id);
         if (lancamentoRepository.existsByImpostoIdAndAtivoTrue(id)) {
             throw new BusinessException(
@@ -141,8 +154,29 @@ public class ImpostoService implements ImpostoIService {
      * Só pode existir um IPTU ativo por exercício. Na edição o próprio registro
      * é ignorado na comparação.
      */
-    private void validarIptuUnicoPorExercicio(Imposto imposto) {
-        if (!(imposto instanceof ImpostoIPTU)
+    /**
+     * Reforça no serviço a restrição aplicada no controller: apenas ADMIN e
+     * GERENTE criam, editam ou inativam impostos. Chamadas internas sem
+     * autenticação (seed de demonstração, inicialização) seguem permitidas.
+     */
+    private void validarPermissaoGestaoImposto() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            return;
+        }
+        boolean autorizado = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(PERFIS_GESTORES_IMPOSTO::contains);
+        if (!autorizado) {
+            throw new AccessDeniedException(
+                    "Apenas perfis ADMIN ou GERENTE podem criar, editar ou inativar impostos.");
+        }
+    }
+
+    private void validarIptuUnicoPorExercicio(Imposto imposto) {        if (!(imposto instanceof ImpostoIPTU)
                 || !Boolean.TRUE.equals(imposto.getAtivo())
                 || imposto.getAnoExercicio() == null) {
             return;

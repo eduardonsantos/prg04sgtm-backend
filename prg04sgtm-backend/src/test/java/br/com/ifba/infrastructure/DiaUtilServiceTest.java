@@ -118,6 +118,19 @@ class DiaUtilServiceTest {
     }
 
     @Test
+    void aplicaFeriadosMunicipaisDeCentralBa() {
+        DiaUtilService service = new DiaUtilService("", "05-06,08-12");
+
+        assertFalse(service.ehDiaUtil(LocalDate.of(2027, 5, 6)), "05-06 municipal");
+        assertEquals(LocalDate.of(2027, 5, 7),
+                service.proximoDiaUtil(LocalDate.of(2027, 5, 6)));
+
+        assertFalse(service.ehDiaUtil(LocalDate.of(2027, 8, 12)), "08-12 municipal");
+        assertEquals(LocalDate.of(2027, 8, 13),
+                service.proximoDiaUtil(LocalDate.of(2027, 8, 12)));
+    }
+
+    @Test
     void rejeitaFeriadoMunicipalComFormatoInvalido() {
         IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
                 () -> new DiaUtilService("", "2026-06-13"));

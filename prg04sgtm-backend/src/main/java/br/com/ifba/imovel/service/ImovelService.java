@@ -122,7 +122,7 @@ public class ImovelService implements ImovelIService {
         if (contribuinteNovoId != null && !contribuinteNovoId.equals(contribuinteAnteriorId)) {
             if (!podeEditarDadosFiscais()) {
                 throw new AccessDeniedException(
-                        "Somente perfis ADMIN ou FISCAL podem alterar o proprietário do imóvel.");
+                        "Somente perfis ADMIN, GERENTE ou FISCAL podem alterar o proprietário do imóvel.");
             }
             if (!transferirComDebitos
                     && boletoRepository.countEmAbertoPorImovel(id) > 0) {
@@ -164,7 +164,7 @@ public class ImovelService implements ImovelIService {
                 && lancamentoRepository.existsByImovelIdAndAnoAndAtivoTrue(
                         id, LocalDate.now().getYear())) {
             throw new AccessDeniedException(
-                    "Somente perfis ADMIN ou FISCAL podem alterar área ou valor venal "
+                    "Somente perfis ADMIN, GERENTE ou FISCAL podem alterar área ou valor venal "
                     + "de imóvel com lançamento ativo no exercício atual.");
         }
 
@@ -287,7 +287,8 @@ public class ImovelService implements ImovelIService {
             return false;
         }
         String normalizado = nivel.trim().toUpperCase();
-        return "ADMIN".equals(normalizado) || "FISCAL".equals(normalizado);
+        return "ADMIN".equals(normalizado) || "GERENTE".equals(normalizado)
+                || "FISCAL".equals(normalizado);
     }
 
     private boolean valorDiferente(BigDecimal atual, BigDecimal novo) {

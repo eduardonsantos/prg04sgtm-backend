@@ -21,7 +21,7 @@ public class DashboardController {
 
     private final DashboardService dashboardService;
 
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL')")
     @GetMapping(path = "/resumo", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<DashboardResumoDto> resumo() {
         return ResponseEntity.status(HttpStatus.OK).body(dashboardService.resumo());

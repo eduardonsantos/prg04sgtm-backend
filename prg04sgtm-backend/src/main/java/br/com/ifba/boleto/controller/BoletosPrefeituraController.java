@@ -51,7 +51,7 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 201 Created e o DTO do boleto criado
      * @author eduardo
      */
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL')")
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -114,7 +114,7 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL')")
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -133,7 +133,7 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL')")
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         boletoService.inativar(id);
@@ -155,7 +155,7 @@ public class BoletosPrefeituraController {
      * @return ResponseEntity com status 200 OK e o DTO atualizado, ou 404 Not Found
      * @author eduardo
      */
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL')")
     @PatchMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<BoletosPrefeituraGetResponseDto> atualizarStatus(@PathVariable Long id, @Valid @RequestBody BoletoStatusRequestDto dto) {
         BoletosPrefeitura atualizado = boletoService.atualizarStatus(id, dto.getStatus());

@@ -48,7 +48,7 @@ public class ContribuinteController {
      * @return ResponseEntity com status 201 Created e o DTO do contribuinte criado
      * @author eduardo
      */
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL','ATENDENTE')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL','ATENDENTE')")
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -97,7 +97,7 @@ public class ContribuinteController {
      * @return ResponseEntity com status 204 No Content, ou 404 Not Found
      * @author eduardo
      */
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL','ATENDENTE')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL','ATENDENTE')")
     @PutMapping(path = "/update",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -116,7 +116,7 @@ public class ContribuinteController {
      * @return ResponseEntity com status 204 No Content se inativado, ou 404 Not Found
      * @author eduardo
      */
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL')")
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> inativar(@PathVariable("id") Long id) {
         contribuinteService.inativar(id);

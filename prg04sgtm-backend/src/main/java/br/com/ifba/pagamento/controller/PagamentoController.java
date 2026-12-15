@@ -50,7 +50,7 @@ public class PagamentoController {
      * @return ResponseEntity com status 201 Created e o DTO do pagamento registrado
      * @author eduardo
      */
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL','ATENDENTE')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL','ATENDENTE')")
     @PostMapping(path = "/save",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -89,7 +89,7 @@ public class PagamentoController {
      * @return ResponseEntity com status 200 OK ou 404 Not Found se inexistente
      * @author eduardo
      */
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL','ATENDENTE')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL','ATENDENTE')")
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PagamentoGetResponseDto> buscarPorId(@PathVariable("id") Long id) {
         Pagamento entity = pagamentoService.buscarPorId(id);
@@ -132,7 +132,7 @@ public class PagamentoController {
      * @return ResponseEntity com status 204 No Content se estornado, 400 se já estornado ou 404 Not Found
      * @author eduardo
      */
-    @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")
+    @PreAuthorize("hasAnyRole('ADMIN','GERENTE','FISCAL')")
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> estornar(@PathVariable("id") Long id,
             @RequestParam(required = false) String motivo) {

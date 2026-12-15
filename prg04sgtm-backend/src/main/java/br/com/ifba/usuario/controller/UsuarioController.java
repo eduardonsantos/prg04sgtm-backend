@@ -44,7 +44,7 @@ public class UsuarioController {
     private final JwtService jwtService;
 
     /**
-     * Responsabilidade: Cadastrar um novo usuário com nível de acesso (ADMIN, FISCAL ou ATENDENTE).
+     * Responsabilidade: Cadastrar um novo usuário com nível de acesso (ADMIN, GERENTE, FISCAL ou ATENDENTE).
      *
      * @author eduardo
      * @apiNote Cadastra um novo usuário no sistema.

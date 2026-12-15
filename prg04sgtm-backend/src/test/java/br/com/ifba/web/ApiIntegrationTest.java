@@ -107,6 +107,8 @@ class ApiIntegrationTest {
 
     private String loginAdmin;
 
+    private String loginGerente;
+
     private Long idAdmin;
 
     private String tokenAtendente;
@@ -115,6 +117,8 @@ class ApiIntegrationTest {
 
     private String tokenAdmin;
 
+    private String tokenGerente;
+
     @BeforeEach
     void setUp() throws Exception {
         inativarIptusExistentes();
@@ -122,17 +126,21 @@ class ApiIntegrationTest {
         loginAtendente = "it_atend_" + sufixo;
         loginFiscal = "it_fiscal_" + sufixo;
         loginAdmin = "it_admin_" + sufixo;
+        loginGerente = "it_ger_" + sufixo;
 
         usuarioService.salvar(criarUsuario("Atendente Teste", loginAtendente,
                 "senha123", "ATENDENTE"));
         usuarioService.salvar(criarUsuario("Fiscal Teste", loginFiscal,
                 "senha123", "FISCAL"));
+        usuarioService.salvar(criarUsuario("Gerente Teste", loginGerente,
+                "senha123", "GERENTE"));
         idAdmin = usuarioService.salvar(criarUsuario("Admin Teste", loginAdmin,
                 "senha123", "ADMIN")).getId();
 
         tokenAtendente = login(loginAtendente, "senha123");
         tokenFiscal = login(loginFiscal, "senha123");
         tokenAdmin = login(loginAdmin, "senha123");
+        tokenGerente = login(loginGerente, "senha123");
     }
 
     @Test
@@ -170,6 +178,59 @@ class ApiIntegrationTest {
                         .header("Authorization", "Bearer " + tokenAtendente))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    void fiscalSoConsultaImpostoEnquantoGerenteAdministra() throws Exception {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        int ano = LocalDate.now().getYear();
+        String corpo = """
+                {"descricao": "IPTU RBAC %s", "anoExercicio": %d,
+                 "aliquotaTerreno": 1.0, "aliquotaConstrucao": 1.0}
+                """.formatted(sufixo, ano);
+
+        mockMvc.perform(post("/impostos/save")
+                        .header("Authorization", "Bearer " + tokenFiscal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpo))
+                .andExpect(status().isForbidden());
+
+        String resposta = mockMvc.perform(post("/impostos/save")
+                        .header("Authorization", "Bearer " + tokenGerente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpo))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Long impostoId = ((Number) JsonPath.read(resposta, "$.id")).longValue();
+
+        mockMvc.perform(get("/impostos/findall")
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isOk());
+
+        String corpoEdicao = """
+                {"id": %d, "descricao": "IPTU RBAC %s editado", "anoExercicio": %d,
+                 "aliquotaTerreno": 2.0, "aliquotaConstrucao": 1.0}
+                """.formatted(impostoId, sufixo, ano);
+
+        mockMvc.perform(put("/impostos/update")
+                        .header("Authorization", "Bearer " + tokenFiscal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoEdicao))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/impostos/update")
+                        .header("Authorization", "Bearer " + tokenGerente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoEdicao))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/impostos/delete/{id}", impostoId)
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/impostos/delete/{id}", impostoId)
+                        .header("Authorization", "Bearer " + tokenGerente))
+                .andExpect(status().isNoContent());
     }
 
     @Test
@@ -562,7 +623,7 @@ class ApiIntegrationTest {
         salvarLancamento(novoLancamento(imovel, imposto), 1);
 
         mockMvc.perform(put("/impostos/update")
-                        .header("Authorization", "Bearer " + tokenFiscal)
+                        .header("Authorization", "Bearer " + tokenGerente)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"id":%d,"descricao":"%s","anoExercicio":%d,
@@ -572,7 +633,7 @@ class ApiIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(delete("/impostos/delete/{id}", imposto.getId())
-                        .header("Authorization", "Bearer " + tokenFiscal))
+                        .header("Authorization", "Bearer " + tokenGerente))
                 .andExpect(status().isBadRequest());
     }
 

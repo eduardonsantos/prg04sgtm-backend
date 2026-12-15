@@ -31,7 +31,7 @@ public class UsuarioPostRequestDto {
     private String senha;
 
     @NotBlank(message = "O nível de acesso é obrigatório")
-    @Pattern(regexp = "ADMIN|FISCAL|ATENDENTE", flags = Pattern.Flag.CASE_INSENSITIVE, message = "O nível de acesso deve ser: ADMIN, FISCAL ou ATENDENTE")
+    @Pattern(regexp = "ADMIN|GERENTE|FISCAL|ATENDENTE", flags = Pattern.Flag.CASE_INSENSITIVE, message = "O nível de acesso deve ser: ADMIN, GERENTE, FISCAL ou ATENDENTE")
     @JsonProperty(value = "nivelAcesso")
     private String nivelAcesso;
 
