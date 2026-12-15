@@ -261,12 +261,6 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
     }
 
 
-    private Imovel findImovelById(Long id) {
-        return imovelRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Imóvel de ID " + id + " não encontrado no banco de dados."));
-    }
-
     private Imposto findImpostoById(Long id) {
         return impostoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(

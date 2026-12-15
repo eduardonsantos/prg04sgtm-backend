@@ -1,6 +1,5 @@
 package br.com.ifba.infrastructure.exception;
 
-import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
