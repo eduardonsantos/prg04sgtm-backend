@@ -250,8 +250,8 @@ Retorna total lançado, total arrecadado, total em aberto, total vencido e quant
 ## Regras principais
 
 - Valores monetários, áreas e alíquotas usam `BigDecimal` (dinheiro com 2 casas, `HALF_EVEN`).
-- Só existe um IPTU ativo por exercício; cadastro ou edição em conflito retorna 400 (o próprio registro é ignorado na edição).
-- Lançamento duplicado é barrado por imóvel + exercício + tipo de imposto (IPTU), mesmo que o imposto escolhido seja outro.
+- Não pode haver dois impostos ativos com a mesma descrição no mesmo exercício (comparação sem diferenciar maiúsculas/minúsculas e com `trim`); cadastro ou edição em conflito retorna 400 (o próprio registro é ignorado na edição). Impostos distintos podem coexistir no mesmo exercício.
+- Lançamento duplicado é barrado por imóvel + imposto (ativo). Impostos distintos podem ser lançados no mesmo imóvel; o mesmo imposto não pode ser lançado duas vezes no mesmo imóvel.
 - A soma das parcelas é exatamente igual ao total do lançamento; o resto dos centavos vai para a primeira parcela.
 - O valor venal do imóvel é usado quando maior que zero; caso contrário, é calculado pela metragem com os valores de m² configurados.
 - Boleto vencido recebe multa única + juros simples pro rata dia.

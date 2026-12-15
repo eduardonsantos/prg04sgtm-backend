@@ -113,6 +113,8 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - Confirmado por teste que `GET /pagamentos/findall?incluirEstornados=true` retorna `motivoEstorno`, `estornadoPor` e `estornadoEm`.
 - Testes de integração cobrem IPTU duplicado no cadastro, edição do próprio IPTU, edição para exercício ocupado e duplicidade de lançamento por tipo. Suíte final: 72 testes.
 
+> Regra substituída na Etapa 16: a unicidade passou a ser por descrição + exercício + ativo, permitindo impostos distintos no mesmo exercício e no mesmo imóvel.
+
 ## Etapa 14 — Perfil GERENTE, RBAC de impostos e feriados de Central-BA
 
 - Perfil `GERENTE` adicionado aos níveis aceitos (o projeto representa o perfil como `String`, sem enum): DTOs de usuário e validação central do `UsuarioService`.
@@ -128,6 +130,14 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - `UsuarioService.alterarMinhaSenha`: usuário obtido do `SecurityContext` (nunca do payload), conferência da senha atual com `PasswordEncoder.matches`, bloqueio de nova senha igual à atual, validação da regra de força (mínimo 6 caracteres, letra e número) e gravação do novo hash BCrypt. Erros de negócio retornam 400.
 - `PUT /usuarios/update`: campo `senha` opcional. Quando preenchido, a força é validada e o hash BCrypt é atualizado; quando nulo ou vazio, a senha atual é preservada, mantendo as travas da conta `admin` e do último `ADMIN`.
 - Testes de integração cobrem alteração pelo `FISCAL` (204 e login com a nova senha), `senhaAtual` incorreta (400), nova senha igual à atual (400), senha fraca (400) e redefinição pelo `ADMIN` via `PUT`, incluindo preservação da senha quando o campo não é enviado. Suíte final: 77 testes.
+
+## Etapa 16 — Múltiplos tributos distintos por exercício e por imóvel
+
+- `ImpostoRepository`: consultas de duplicidade por descrição (ignorando caixa) + exercício + ativo, com variante `IdNot` para a edição.
+- `ImpostoService`: substituída a regra de "um IPTU ativo por exercício" pela unicidade de descrição normalizada (`trim`) + exercício + ativo. A mensagem passa a ser `"Já existe um imposto ativo com a descrição '<descrição>' para o exercício <ano>."`. Impostos distintos (ex.: IPTU e ITBI do mesmo ano) podem coexistir.
+- `LancamentoImpostoRepository`/`LancamentoImpostoService`: a duplicidade passou a ser por imóvel + imposto (lançamentos ativos), não mais por imóvel + exercício + tipo IPTU. Dois impostos distintos podem ser lançados no mesmo imóvel; repetir o mesmo imposto retorna `"Já existe um lançamento ativo do imposto '<descrição>' para este imóvel."`. A mesma regra vale ao trocar o imposto de um lançamento existente.
+- `Imposto` não possuía restrição de unicidade isolada em `anoExercicio`; nada foi removido na entidade.
+- Testes: bloqueio de descrição repetida (inclusive com caixa/espaços diferentes), permissão de impostos distintos no mesmo exercício, permissão de lançamentos de impostos distintos no mesmo imóvel e bloqueio do lançamento repetido. Suíte final: 79 testes.
 
 ## O que ficou de fora (e por quê)
 

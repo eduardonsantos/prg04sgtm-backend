@@ -56,7 +56,7 @@ public class ImpostoService implements ImpostoIService {
         }
         validarPermissaoGestaoImposto();
         validarImposto(imposto);
-        validarIptuUnicoPorExercicio(imposto);
+        validarImpostoUnicoPorDescricaoEExercicio(imposto);
         return impostoRepository.save(imposto);
     }
 
@@ -84,7 +84,7 @@ public class ImpostoService implements ImpostoIService {
         }
 
         validarImposto(impostoExistente);
-        validarIptuUnicoPorExercicio(impostoExistente);
+        validarImpostoUnicoPorDescricaoEExercicio(impostoExistente);
         return impostoRepository.save(impostoExistente);
     }
 
@@ -151,9 +151,28 @@ public class ImpostoService implements ImpostoIService {
     }
 
     /**
-     * Só pode existir um IPTU ativo por exercício. Na edição o próprio registro
-     * é ignorado na comparação.
+     * Descrição normalizada ({@code trim}) + exercício + ativo não podem se
+     * repetir. Na edição o próprio registro é ignorado na comparação.
      */
+    private void validarImpostoUnicoPorDescricaoEExercicio(Imposto imposto) {
+        if (!Boolean.TRUE.equals(imposto.getAtivo())
+                || imposto.getAnoExercicio() == null
+                || StringUtil.isNullOrEmpty(imposto.getDescricao())) {
+            return;
+        }
+        String descricaoNormalizada = imposto.getDescricao().trim();
+        boolean duplicado = imposto.getId() == null
+                ? impostoRepository.existsByDescricaoIgnoreCaseAndAnoExercicioAndAtivoTrue(
+                        descricaoNormalizada, imposto.getAnoExercicio())
+                : impostoRepository.existsByDescricaoIgnoreCaseAndAnoExercicioAndAtivoTrueAndIdNot(
+                        descricaoNormalizada, imposto.getAnoExercicio(), imposto.getId());
+        if (duplicado) {
+            throw new BusinessException(
+                    "Já existe um imposto ativo com a descrição '" + descricaoNormalizada
+                    + "' para o exercício " + imposto.getAnoExercicio() + ".");
+        }
+    }
+
     /**
      * Reforça no serviço a restrição aplicada no controller: apenas ADMIN e
      * GERENTE criam, editam ou inativam impostos. Chamadas internas sem
@@ -176,22 +195,6 @@ public class ImpostoService implements ImpostoIService {
         }
     }
 
-    private void validarIptuUnicoPorExercicio(Imposto imposto) {        if (!(imposto instanceof ImpostoIPTU)
-                || !Boolean.TRUE.equals(imposto.getAtivo())
-                || imposto.getAnoExercicio() == null) {
-            return;
-        }
-        boolean outroAtivo = impostoRepository
-                .findByAnoExercicioAndAtivoTrue(imposto.getAnoExercicio()).stream()
-                .filter(ImpostoIPTU.class::isInstance)
-                .anyMatch(outro -> !Objects.equals(outro.getId(), imposto.getId()));
-        if (outroAtivo) {
-            throw new BusinessException(
-                    "Já existe um IPTU ativo para o exercício "
-                    + imposto.getAnoExercicio() + ".");
-        }
-    }
-
     // Validação centralizada
     private void validarImposto(Imposto imposto) {
         if (imposto == null) {
@@ -200,6 +203,7 @@ public class ImpostoService implements ImpostoIService {
         if (StringUtil.isNullOrEmpty(imposto.getDescricao())) {
             throw new BusinessException("A descrição do imposto é obrigatória.");
         }
+        imposto.setDescricao(imposto.getDescricao().trim());
         ExercicioFiscal.validarJanela(imposto.getAnoExercicio());
 
         // Validação específica caso seja um IPTU

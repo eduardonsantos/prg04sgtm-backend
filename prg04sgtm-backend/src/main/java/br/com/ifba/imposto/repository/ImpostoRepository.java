@@ -24,4 +24,12 @@ public interface ImpostoRepository extends JpaRepository<Imposto, Long> {
     
     // Busca impostos ativos por ano de exercício
     List<Imposto> findByAnoExercicioAndAtivoTrue(Integer anoExercicio);
+
+    /** Duplicidade na criação: mesma descrição (ignorando caixa) + exercício + ativo. */
+    boolean existsByDescricaoIgnoreCaseAndAnoExercicioAndAtivoTrue(
+            String descricao, Integer anoExercicio);
+
+    /** Duplicidade na edição: ignora o próprio registro. */
+    boolean existsByDescricaoIgnoreCaseAndAnoExercicioAndAtivoTrueAndIdNot(
+            String descricao, Integer anoExercicio, Long id);
 }

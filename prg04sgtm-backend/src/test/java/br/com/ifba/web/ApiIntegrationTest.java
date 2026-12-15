@@ -725,32 +725,69 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void bloqueiaSegundoIptuAtivoParaMesmoImovelEAno() {
+    void bloqueiaLancamentoRepetidoDoMesmoImpostoNoMesmoImovel() {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
         Imovel imovel = criarImovel(criarContribuinte(CPF_VALIDO), sufixo);
-        ImpostoIPTU primeiro = criarImposto(sufixo);
-        salvarLancamento(novoLancamento(imovel, primeiro), 1);
-
-        // Bypass da regra de IPTU único por exercício para simular dado legado:
-        // a duplicidade do lançamento deve ser barrada pelo tipo do imposto.
-        ImpostoIPTU segundo = (ImpostoIPTU) impostoRepository.save(
-                novoIptu(sufixo + "B", primeiro.getAnoExercicio()));
+        ImpostoIPTU imposto = criarImposto(sufixo);
+        salvarLancamento(novoLancamento(imovel, imposto), 1);
 
         BusinessException erro = assertThrows(BusinessException.class,
-                () -> salvarLancamento(novoLancamento(imovel, segundo), 1));
-        assertTrue(erro.getMessage().contains("IPTU"));
+                () -> salvarLancamento(novoLancamento(imovel, imposto), 1));
+
+        assertEquals("Já existe um lançamento ativo do imposto '"
+                + imposto.getDescricao() + "' para este imóvel.", erro.getMessage());
     }
 
     @Test
-    void bloqueiaSegundoIptuAtivoNoMesmoExercicio() {
+    void permiteLancarImpostosDistintosNoMesmoImovel() {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        Imovel imovel = criarImovel(criarContribuinte(CPF_VALIDO), sufixo);
+        ImpostoIPTU primeiro = criarImposto(sufixo + "A");
+        ImpostoIPTU segundo = criarImposto(sufixo + "B");
+
+        LancamentoImposto lancamentoPrimeiro = salvarLancamento(
+                novoLancamento(imovel, primeiro), 1);
+        LancamentoImposto lancamentoSegundo = salvarLancamento(
+                novoLancamento(imovel, segundo), 1);
+
+        assertNotNull(lancamentoPrimeiro.getId());
+        assertNotNull(lancamentoSegundo.getId());
+        assertNotEquals(lancamentoPrimeiro.getImposto().getId(),
+                lancamentoSegundo.getImposto().getId());
+    }
+
+    @Test
+    void bloqueiaImpostoComMesmaDescricaoNoMesmoExercicio() {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
         ImpostoIPTU primeiro = criarImposto(sufixo);
 
         BusinessException erro = assertThrows(BusinessException.class,
-                () -> criarImposto(sufixo + "B"));
+                () -> criarImposto(sufixo));
 
-        assertEquals("Já existe um IPTU ativo para o exercício "
+        assertEquals("Já existe um imposto ativo com a descrição '"
+                + primeiro.getDescricao() + "' para o exercício "
                 + primeiro.getAnoExercicio() + ".", erro.getMessage());
+
+        // A comparação ignora maiúsculas/minúsculas e espaços nas extremidades.
+        ImpostoIPTU comEspacos = novoIptu(sufixo, primeiro.getAnoExercicio());
+        comEspacos.setDescricao("  " + primeiro.getDescricao().toUpperCase() + "  ");
+        BusinessException erroCaixa = assertThrows(BusinessException.class,
+                () -> impostoService.salvar(comEspacos));
+
+        assertEquals("Já existe um imposto ativo com a descrição '"
+                + comEspacos.getDescricao() + "' para o exercício "
+                + primeiro.getAnoExercicio() + ".", erroCaixa.getMessage());
+    }
+
+    @Test
+    void permiteCadastrarImpostosDistintosNoMesmoExercicio() {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        ImpostoIPTU primeiro = criarImposto(sufixo + "A");
+        ImpostoIPTU segundo = criarImposto(sufixo + "B");
+
+        assertEquals(primeiro.getAnoExercicio(), segundo.getAnoExercicio());
+        assertNotEquals(primeiro.getId(), segundo.getId());
+        assertNotEquals(primeiro.getDescricao(), segundo.getDescricao());
     }
 
     @Test
@@ -769,18 +806,19 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void bloqueiaEditarIptuParaExercicioDeOutroAtivo() {
+    void bloqueiaEditarImpostoParaDescricaoDeOutroAtivoNoMesmoExercicio() {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
         ImpostoIPTU primeiro = criarImposto(sufixo);
         ImpostoIPTU segundo = (ImpostoIPTU) impostoService.salvar(
                 novoIptu(sufixo + "B", primeiro.getAnoExercicio() - 1));
 
-        ImpostoIPTU dadosNovos = novoIptu(sufixo + "B-edit", primeiro.getAnoExercicio());
+        ImpostoIPTU dadosNovos = novoIptu(sufixo, primeiro.getAnoExercicio());
 
         BusinessException erro = assertThrows(BusinessException.class,
                 () -> impostoService.atualizar(segundo.getId(), dadosNovos));
 
-        assertEquals("Já existe um IPTU ativo para o exercício "
+        assertEquals("Já existe um imposto ativo com a descrição '"
+                + primeiro.getDescricao() + "' para o exercício "
                 + primeiro.getAnoExercicio() + ".", erro.getMessage());
     }
 

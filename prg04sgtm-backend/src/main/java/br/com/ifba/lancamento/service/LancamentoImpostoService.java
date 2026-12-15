@@ -4,7 +4,6 @@ import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 
 import br.com.ifba.imposto.entity.Imposto;
-import br.com.ifba.imposto.entity.ImpostoIPTU;
 import br.com.ifba.imposto.repository.ImpostoRepository;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imovel.repository.ImovelRepository;
@@ -108,16 +107,11 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
                     "O ano do lançamento deve coincidir com o ano de exercício do imposto.");
         }
 
-        if (lancamentoRepository.existsByImovelIdAndImpostoIdAndAnoAndAtivoTrue(
-                imovel.getId(), imposto.getId(), ano)) {
+        if (lancamentoRepository.existsByImovelIdAndImpostoIdAndAtivoTrue(
+                imovel.getId(), imposto.getId())) {
             throw new BusinessException(
-                    "Já existe um lançamento ativo para este imóvel com este imposto no ano "
-                    + ano + ".");
-        }
-        if (lancamentoRepository.countIptuAtivoPorImovelEAno(imovel.getId(), ano) > 0) {
-            throw new BusinessException(
-                    "Já existe um lançamento ativo de IPTU para este imóvel no ano "
-                    + ano + ".");
+                    "Já existe um lançamento ativo do imposto '"
+                    + imposto.getDescricao() + "' para este imóvel.");
         }
 
         lancamento.processarLancamento(
@@ -171,13 +165,12 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
                         + "do lançamento.");
             }
 
-            if (novoImposto instanceof ImpostoIPTU
-                    && lancamentoRepository.countOutroIptuAtivoPorImovelEAno(
-                            existente.getImovel().getId(), existente.getAno(),
-                            existente.getId()) > 0) {
+            if (lancamentoRepository.existsByImovelIdAndImpostoIdAndAtivoTrueAndIdNot(
+                    existente.getImovel().getId(), novoImposto.getId(),
+                    existente.getId())) {
                 throw new BusinessException(
-                        "Já existe um lançamento ativo de IPTU para este imóvel no ano "
-                        + existente.getAno() + ".");
+                        "Já existe um lançamento ativo do imposto '"
+                        + novoImposto.getDescricao() + "' para este imóvel.");
             }
 
             BigDecimal valorTotal = novoImposto
