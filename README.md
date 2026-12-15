@@ -55,7 +55,8 @@ A API sobe por padrão em `http://localhost:8080`.
 | `ADMIN_SENHA` | — (obrigatória) | Senha do administrador (6+ caracteres, com letra e número) |
 | `ADMIN_FORCAR_SENHA` | `false` | Redefine a senha do admin a cada subida quando `true` |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` (perfil `local`) | Origens do front separadas por vírgula |
-| `IPTU_FERIADOS` | vazio | Feriados (`yyyy-MM-dd`, separados por vírgula) para prorrogação de vencimento |
+| `IPTU_FERIADOS` | vazio | Feriados avulsos (`yyyy-MM-dd`, separados por vírgula) para prorrogação de vencimento |
+| `IPTU_FERIADOS_MUNICIPAIS` | vazio | Feriados municipais recorrentes (`MM-dd`, separados por vírgula), aplicados a todos os anos |
 | `TZ` | `America/Bahia` (imagem Docker) | Fuso horário da JVM/container |
 
 ### Regras de negócio (`application.properties`)
@@ -96,7 +97,8 @@ O perfil `local` é o `spring.profiles.default`, mas também não traz credencia
 | `ADMIN_SENHA` | **sim** | `senha-forte-do-admin` |
 | `ADMIN_FORCAR_SENHA` | não (padrão `false`) | `true` apenas ao trocar a senha |
 | `CORS_ALLOWED_ORIGINS` | sim (senão nenhuma origem é aceita) | `https://meu-app.vercel.app` |
-| `IPTU_FERIADOS` | não | `2026-02-16,2026-02-17` |
+| `IPTU_FERIADOS` | não | `2026-02-16,2026-02-17` (datas avulsas) |
+| `IPTU_FERIADOS_MUNICIPAIS` | não | `06-13,09-18` (feriados municipais de Central-BA) |
 | `TZ` | não (padrão `America/Bahia`) | `America/Bahia` |
 
 Exemplo de CORS liberando o front na Vercel:

@@ -21,7 +21,7 @@ class BoletoValorServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new BoletoValorService(new DiaUtilService(""));
+        service = new BoletoValorService(new DiaUtilService("", ""));
         ReflectionTestUtils.setField(service, "multaPercentual", new BigDecimal("2.00"));
         ReflectionTestUtils.setField(service, "jurosMensalPercentual", new BigDecimal("1.00"));
     }
