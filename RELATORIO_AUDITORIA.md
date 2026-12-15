@@ -14,8 +14,8 @@ Escopo auditado (somente leitura): módulos `imovel`, `imposto`, `lancamento`, `
    - **Correção sugerida:** Adicionar `spring-boot-starter-security` com autenticação stateless (JWT) ou sessão gerenciada, exigir autenticação por padrão (`anyRequest().authenticated()`), liberando apenas `POST /usuarios/login` (e eventual healthcheck).
 
 2. **Senhas armazenadas e comparadas em texto plano + credenciais padrão conhecidas**
-   - **Onde está:** `ProgramInitializer.java:30-36` (`admin`/`admin123`); `UsuarioService.java:34-45`, `81-83`, `145` (`usuario.getSenha().equals(senha)`).
-   - **Impacto:** Vazamento do banco ou logs expõe todas as senhas em claro; comparação direta por `equals` favorece ataques de temporização; qualquer instância inicializada sobe com `admin`/`admin123` ativo e sem troca obrigatória de senha.
+   - **Onde está:** `ProgramInitializer.java:30-36` (login/senha padrão de demonstração); `UsuarioService.java:34-45`, `81-83`, `145` (`usuario.getSenha().equals(senha)`).
+   - **Impacto:** Vazamento do banco ou logs expõe todas as senhas em claro; comparação direta por `equals` favorece ataques de temporização; qualquer instância inicializada subia com credenciais padrão ativas e sem troca obrigatória de senha.
    - **Correção sugerida:** Criptografar senhas com `PasswordEncoder` (`BCryptPasswordEncoder` ou `Argon2PasswordEncoder`) no cadastro, atualização e autenticação; parametrizar a senha inicial via variável de ambiente e exigir troca no primeiro login.
 
 3. **Ausência de RBAC, segregação de funções e spoofing de operador no pagamento**

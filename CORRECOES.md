@@ -14,7 +14,7 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 
 - Adicionado Spring Security stateless com JWT (`jjwt`), segredo e expiração de 8h em properties.
 - Senhas com BCrypt; o login devolve `{token, nome, nivelAcesso}` e nenhum DTO expõe senha.
-- `ProgramInitializer` cria o admin somente quando não há nenhum usuário, usando login/senha de properties (`admin`/`admin123` por padrão); senhas antigas em texto plano são migradas para BCrypt na subida.
+- `ProgramInitializer` garante o administrador no perfil `prod` (cria se não existir, redefine a senha só com `ADMIN_FORCAR_SENHA=true` e desativa contas legadas que ainda usem a senha padrão vazada). Nos demais perfis cria apenas quando não há nenhum usuário. `ADMIN_LOGIN`/`ADMIN_SENHA` são obrigatórios, sem valores padrão. Senhas antigas em texto plano são migradas para BCrypt na subida.
 - `@PreAuthorize` por perfil: ADMIN (tudo, incluindo usuários), FISCAL (impostos/lançamentos, estorno, leitura), ATENDENTE (contribuintes/imóveis, pagamento, leitura).
 - Operador do pagamento obtido do token; `usuarioId` removido dos DTOs de pagamento.
 - CORS configurável (`http://localhost:3000` e `http://localhost:5173` por padrão) com header `Authorization`.

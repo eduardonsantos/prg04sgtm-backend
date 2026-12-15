@@ -18,10 +18,12 @@ O projeto Maven está no subdiretório `prg04sgtm-backend/` deste repositório.
 # a partir da raiz do repositório
 cd prg04sgtm-backend
 
-# configure a conexão em .env (já suportado) ou variáveis de ambiente
-# DB_URL=jdbc:postgresql://host:5432/banco
-# DB_USERNAME=usuario
-# DB_PASSWORD=senha
+# crie o .env local (ignorado pelo git) a partir do modelo
+cp .env.example .env
+
+# edite o .env e preencha DB_URL/DB_USERNAME/DB_PASSWORD,
+# ADMIN_LOGIN, ADMIN_SENHA e um JWT_SECRET real, por exemplo:
+#   openssl rand -base64 48
 
 # sobe a API
 ./mvnw spring-boot:run
@@ -30,7 +32,7 @@ cd prg04sgtm-backend
 # sobe com os dados de demonstração
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 
-# roda os testes
+# roda os testes (usa o perfil test, com valores fictícios)
 ./mvnw test
 ```
 
@@ -48,9 +50,10 @@ A API sobe por padrão em `http://localhost:8080`.
 | `DB_URL` | — | URL JDBC do PostgreSQL |
 | `DB_USERNAME` | — | Usuário do banco |
 | `DB_PASSWORD` | — | Senha do banco |
-| `JWT_SECRET` | demo (só no perfil `local`) | Chave HMAC do JWT; **obrigatória no perfil `prod`** |
-| `ADMIN_LOGIN` | `admin` | Login do administrador inicial |
-| `ADMIN_SENHA` | `admin123` (só no perfil `local`) | Senha do administrador inicial; **obrigatória no perfil `prod`** |
+| `JWT_SECRET` | — (obrigatória) | Chave HMAC do JWT (mínimo prático de 32 bytes) |
+| `ADMIN_LOGIN` | — (obrigatória) | Login do administrador (`^[a-z0-9._-]{4,30}$`) |
+| `ADMIN_SENHA` | — (obrigatória) | Senha do administrador (6+ caracteres, com letra e número) |
+| `ADMIN_FORCAR_SENHA` | `false` | Redefine a senha do admin a cada subida quando `true` |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` (perfil `local`) | Origens do front separadas por vírgula |
 | `IPTU_FERIADOS` | vazio | Feriados (`yyyy-MM-dd`, separados por vírgula) para prorrogação de vencimento |
 | `TZ` | `America/Bahia` (imagem Docker) | Fuso horário da JVM/container |
@@ -72,11 +75,13 @@ O arquivo `.env` é lido automaticamente quando presente na raiz do módulo (ou 
 
 Em produção use o perfil `prod` (`SPRING_PROFILES_ACTIVE=prod`). Nesse perfil:
 
-- `JWT_SECRET` e `ADMIN_SENHA` **não têm valor padrão** — se faltarem, a aplicação falha ao subir (evita subir com `admin123` e segredo de demo).
+- `JWT_SECRET`, `ADMIN_LOGIN` e `ADMIN_SENHA` **não têm valor padrão** — se faltarem, a aplicação falha ao subir (não existe mais credencial conhecida no código).
+- A cada inicialização, `ProgramInitializer` garante o administrador definido por `ADMIN_LOGIN`/`ADMIN_SENHA`: cria se não existir e só redefine a senha com `ADMIN_FORCAR_SENHA=true` (sem a flag, alterações feitas pela tela são preservadas).
+- Contas antigas com login `admin` que ainda usem a senha padrão vazada são **desativadas automaticamente** (a senha não é registrada em log).
 - Swagger/OpenAPI ficam desativados (`springdoc.api-docs.enabled=false`, `springdoc.swagger-ui.enabled=false`).
 - `CORS_ALLOWED_ORIGINS` vazio significa nenhuma origem cross-origin liberada.
 
-O perfil `local` continua com os padrões de desenvolvimento e é o `spring.profiles.default`, então rodar sem variáveis de perfil não muda nada no dia a dia. O perfil `dev` (dados de demonstração) inclui o `local` automaticamente.
+O perfil `local` é o `spring.profiles.default`, mas também não traz credenciais: ele lê `JWT_SECRET`, `ADMIN_LOGIN` e `ADMIN_SENHA` do ambiente ou do `.env` local. O perfil `dev` (dados de demonstração) inclui o `local` automaticamente.
 
 ### Variáveis obrigatórias
 
@@ -87,8 +92,9 @@ O perfil `local` continua com os padrões de desenvolvimento e é o `spring.prof
 | `DB_USERNAME` | sim | `app_user` |
 | `DB_PASSWORD` | sim | `senha-forte` |
 | `JWT_SECRET` | **sim** | `openssl rand -base64 48` |
-| `ADMIN_LOGIN` | não (padrão `admin`) | `admin` |
+| `ADMIN_LOGIN` | **sim** | `admin` |
 | `ADMIN_SENHA` | **sim** | `senha-forte-do-admin` |
+| `ADMIN_FORCAR_SENHA` | não (padrão `false`) | `true` apenas ao trocar a senha |
 | `CORS_ALLOWED_ORIGINS` | sim (senão nenhuma origem é aceita) | `https://meu-app.vercel.app` |
 | `IPTU_FERIADOS` | não | `2026-02-16,2026-02-17` |
 | `TZ` | não (padrão `America/Bahia`) | `America/Bahia` |
@@ -119,17 +125,17 @@ Healthcheck: `GET /actuator/health` (não exige autenticação).
 
 Depois do deploy, siga o [`DEPLOY_CHECKLIST.md`](prg04sgtm-backend/DEPLOY_CHECKLIST.md) (login, contribuintes, imóvel com coordenadas, lançamento, pagamento, estorno e mapa).
 
-## Usuário de demonstração
+## Administrador inicial
 
 | Login | Senha | Perfil |
 | --- | --- | --- |
-| `admin` | `admin123` | ADMIN |
+| definido em `ADMIN_LOGIN` | definida em `ADMIN_SENHA` | ADMIN |
 
-O administrador inicial só é criado se **não existir nenhum usuário** no banco. Senhas antigas em texto plano são migradas para BCrypt na inicialização. Os valores podem ser trocados por `ADMIN_LOGIN` / `ADMIN_SENHA`.
+No perfil `prod`, o administrador é garantido a cada subida (criado se não existir; senha só é redefinida com `ADMIN_FORCAR_SENHA=true`). Nos demais perfis ele só é criado quando o banco está vazio. Senhas antigas em texto plano são migradas para BCrypt na inicialização.
 
 ## Autenticação
 
-1. `POST /usuarios/login` com `{"login":"admin","senha":"admin123"}`.
+1. `POST /usuarios/login` com `{"login":"$ADMIN_LOGIN","senha":"$ADMIN_SENHA"}`.
 2. Resposta: `{ "token": "...", "nome": "...", "nivelAcesso": "ADMIN" }`.
 3. Envie o token nas demais chamadas: `Authorization: Bearer <token>`.
 

@@ -15,6 +15,7 @@ export API_URL="https://sua-api.onrender.com"          # sem barra no final
 export FRONTEND_URL="https://meu-app.vercel.app"       # origem liberada em CORS_ALLOWED_ORIGINS
 export ADMIN_LOGIN="admin"
 export ADMIN_SENHA="a-senha-definida-em-ADMIN_SENHA"
+export ADMIN_FORCAR_SENHA="false"   # true apenas quando quiser reaplicar a senha
 
 # atalhos usados no roteiro
 alias j='jq -r'
@@ -66,7 +67,8 @@ test -n "$TOKEN" && echo "token ok"
 ```
 
 > Token válido por 8 horas (`app.jwt.expiration-hours`). `401` = login/senha errados (confira
-> `ADMIN_LOGIN`/`ADMIN_SENHA`; eles só criam o usuário quando o banco está vazio).
+> `ADMIN_LOGIN`/`ADMIN_SENHA`; no perfil `prod` o admin é garantido a cada subida, e a senha só é
+> redefinida com `ADMIN_FORCAR_SENHA=true`).
 
 ---
 
