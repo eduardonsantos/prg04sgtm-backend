@@ -152,7 +152,7 @@ public class PagamentoService implements PagamentoIService {
         if (id == null || dadosNovos == null || dadosNovos.getBoletoPrefeitura() == null) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
-        Pagamento pagamentoExistente = buscarPorId(id);
+        Pagamento pagamentoExistente = buscarAtivoPorId(id);
 
         Long boletoId = dadosNovos.getBoletoPrefeitura().getId();
         Long boletoAtualId = pagamentoExistente.getBoletoPrefeitura() == null
@@ -172,16 +172,29 @@ public class PagamentoService implements PagamentoIService {
     // -------------------------------------------------------------------------
     // FIND BY ID
     // -------------------------------------------------------------------------
+    /**
+     * Busca um pagamento por ID, incluindo os já estornados, para que o histórico
+     * de estorno continue legível pela API.
+     */
     @Override
     public Pagamento buscarPorId(Long id) {
         log.info("Buscando Pagamento ID: {}", id);
         if (id == null) {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
-        Pagamento pagamento = pagamentoRepository.findById(id)
+        return pagamentoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Recurso não encontrado."));
-        if (!Boolean.TRUE.equals(pagamento.getAtivo())) {
-            throw new ResourceNotFoundException("Recurso não encontrado.");
+    }
+
+    /**
+     * Busca apenas pagamentos vigentes (não estornados). Usado pelas operações de
+     * escrita, que devem recusar um pagamento já estornado com 400.
+     */
+    private Pagamento buscarAtivoPorId(Long id) {
+        Pagamento pagamento = buscarPorId(id);
+        if (!Boolean.TRUE.equals(pagamento.getAtivo())
+                || "ESTORNADO".equals(pagamento.getStatus())) {
+            throw new BusinessException("Pagamento já estornado");
         }
         return pagamento;
     }
@@ -190,7 +203,11 @@ public class PagamentoService implements PagamentoIService {
     // FIND ALL (paginado)
     // -------------------------------------------------------------------------
     @Override
-    public Page<Pagamento> findAll(Pageable pageable) {
+    public Page<Pagamento> findAll(Pageable pageable, boolean incluirEstornados) {
+        if (incluirEstornados) {
+            log.info("Listando Pagamentos ativos e estornados.");
+            return pagamentoRepository.findByAtivoTrueOrStatus("ESTORNADO", pageable);
+        }
         log.info("Listando todos os Pagamentos ativos.");
         return pagamentoRepository.findByAtivoTrue(pageable);
     }
@@ -221,13 +238,8 @@ public class PagamentoService implements PagamentoIService {
             throw new BusinessException("O ID do pagamento é inválido.");
         }
 
-        Pagamento pagamento = buscarPorId(id);
+        Pagamento pagamento = buscarAtivoPorId(id);
 
-        if (!Boolean.TRUE.equals(pagamento.getAtivo())
-                || "ESTORNADO".equals(pagamento.getStatus())) {
-            throw new BusinessException(
-                    "Este pagamento já foi estornado anteriormente.");
-        }
         if (pagamento.getBoletoPrefeitura() == null) {
             throw new BusinessException("Pagamento sem boleto vinculado.");
         }

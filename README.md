@@ -229,7 +229,7 @@ Todas as rotas exigem autenticação, exceto `POST /usuarios/login` e as rotas d
 | Método | Rota | Perfil |
 | --- | --- | --- |
 | POST | `/save` | ADMIN, FISCAL, ATENDENTE |
-| GET | `/findall` | autenticado |
+| GET | `/findall` (`?incluirEstornados=true` inclui estornos) | autenticado |
 | GET | `/{id}` | autenticado |
 | GET | `/usuario/{id}` | autenticado |
 | PUT | `/update` | ADMIN |

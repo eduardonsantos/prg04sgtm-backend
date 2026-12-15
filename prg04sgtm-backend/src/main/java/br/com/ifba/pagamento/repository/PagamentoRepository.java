@@ -24,6 +24,9 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     /** Retorna apenas os pagamentos ativos de forma paginada. */
     Page<Pagamento> findByAtivoTrue(Pageable pageable);
 
+    /** Retorna os pagamentos ativos e os estornados (histórico) de forma paginada. */
+    Page<Pagamento> findByAtivoTrueOrStatus(String status, Pageable pageable);
+
     /** Retorna os pagamentos ativos registrados por um usuário específico. */
     List<Pagamento> findByUsuarioIdAndAtivoTrue(Long usuarioId);
 

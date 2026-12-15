@@ -18,7 +18,7 @@ public interface PagamentoIService {
 
     Pagamento buscarPorId(Long id);
 
-    Page<Pagamento> findAll(Pageable pageable);
+    Page<Pagamento> findAll(Pageable pageable, boolean incluirEstornados);
 
     List<Pagamento> listarPorUsuario(Long usuarioId);
 

@@ -61,29 +61,35 @@ public class PagamentoController {
     }
 
     /**
-     * Responsabilidade: Listar todos os pagamentos registrados no sistema de forma paginada.
+     * Responsabilidade: Listar os pagamentos registrados no sistema de forma paginada.
      * Status HTTP: Retorna 200 OK com a página de DTOs.
      *
-     * @apiNote Lista todos os pagamentos cadastrados no sistema com paginação.
+     * @apiNote Com {@code incluirEstornados=true} também retorna os pagamentos
+     *          inativos com status ESTORNADO e os campos de auditoria preenchidos.
      * @param pageable parâmetros de paginação e ordenação
+     * @param incluirEstornados inclui os pagamentos estornados quando {@code true}
      * @return ResponseEntity com status 200 OK e a página de DTOs dos pagamentos
      * @author eduardo
      */
     @GetMapping(path = "/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Page<PagamentoGetResponseDto>> findAll(Pageable pageable) {
+    public ResponseEntity<Page<PagamentoGetResponseDto>> findAll(Pageable pageable,
+            @RequestParam(name = "incluirEstornados", defaultValue = "false") boolean incluirEstornados) {
         return ResponseEntity.status(HttpStatus.OK)
-                .body(this.pagamentoService.findAll(pageable).map(entity -> objectMapperUtil.map(entity, PagamentoGetResponseDto.class)));
+                .body(this.pagamentoService.findAll(pageable, incluirEstornados)
+                        .map(entity -> objectMapperUtil.map(entity, PagamentoGetResponseDto.class)));
     }
 
     /**
      * Responsabilidade: Buscar um pagamento específico por ID.
-     * Status HTTP: Retorna 200 OK se encontrado e ativo; retorna 404 Not Found se não existir ou inativo.
+     * Status HTTP: Retorna 200 OK se encontrado; retorna 404 Not Found se não existir.
      *
-     * @apiNote Busca um pagamento pelo seu ID.
+     * @apiNote Busca um pagamento pelo seu ID, incluindo os já estornados, para que
+     *          o histórico de estorno permaneça legível por ADMIN, FISCAL e ATENDENTE.
      * @param id identificador do pagamento
-     * @return ResponseEntity com status 200 OK ou 404 Not Found se inexistente ou inativo
+     * @return ResponseEntity com status 200 OK ou 404 Not Found se inexistente
      * @author eduardo
      */
+    @PreAuthorize("hasAnyRole('ADMIN','FISCAL','ATENDENTE')")
     @GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PagamentoGetResponseDto> buscarPorId(@PathVariable("id") Long id) {
         Pagamento entity = pagamentoService.buscarPorId(id);
@@ -118,11 +124,12 @@ public class PagamentoController {
 
     /**
      * Responsabilidade: Realizar o estorno do pagamento (inativa o pagamento e reabre o boleto como PENDENTE).
-     * Status HTTP: Retorna 204 No Content após o estorno; retorna 404 Not Found se id inexistente.
+     * Status HTTP: Retorna 204 No Content após o estorno; 400 Bad Request se o pagamento
+     * já estiver estornado; 404 Not Found se o id não existir.
      *
      * @apiNote Realiza o estorno do pagamento (inativação lógica com ativo = false e retorno do boleto para PENDENTE).
      * @param id identificador do pagamento
-     * @return ResponseEntity com status 204 No Content se estornado, ou 404 Not Found
+     * @return ResponseEntity com status 204 No Content se estornado, 400 se já estornado ou 404 Not Found
      * @author eduardo
      */
     @PreAuthorize("hasAnyRole('ADMIN','FISCAL')")

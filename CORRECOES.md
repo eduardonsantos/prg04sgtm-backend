@@ -84,6 +84,13 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - Estorno com rastreabilidade formal: `motivoEstorno`, `estornadoPor` (login do usuário autenticado) e `estornadoEm`; `DELETE /pagamentos/delete/{id}` aceita `?motivo=`, usa `"Estorno administrativo"` como default e rejeita motivos informados com menos de 5 caracteres.
 - Teste de integração valida a gravação do meio de pagamento e a persistência da trilha de estorno; suíte final: 44 testes.
 
+## Etapa 10 — Histórico de estornos na API
+
+- `GET /pagamentos/findall?incluirEstornados=true` retorna também os pagamentos inativos com status `ESTORNADO` e os campos `motivoEstorno`, `estornadoPor` e `estornadoEm`; sem o parâmetro (padrão `false`) a listagem continua apenas com ativos.
+- `GET /pagamentos/{id}` passa a retornar pagamentos estornados para ADMIN, FISCAL e ATENDENTE.
+- Duplo estorno retorna 400 com a mensagem `"Pagamento já estornado"`. O bloco inalcançável de verificação foi removido e a regra passou para a busca usada pelas operações de escrita.
+- Testes de integração cobrem a listagem sem e com `incluirEstornados` e o duplo estorno; suíte final: 64 testes.
+
 ## O que ficou de fora (e por quê)
 
 - **Flyway/Liquibase e índices únicos parciais** (achado 11 e parte de 4/12/13): o projeto continua com `ddl-auto=update` sobre um banco já existente. Adotar migrations exigiria baseline do esquema atual e tratamento dos dados legados. A unicidade entre registros ativos foi garantida na camada de serviço com verificações e locks pessimistas.

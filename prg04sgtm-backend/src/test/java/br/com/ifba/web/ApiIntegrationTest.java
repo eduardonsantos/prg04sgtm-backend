@@ -37,6 +37,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -213,7 +214,8 @@ class ApiIntegrationTest {
 
         mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoId)
                         .header("Authorization", "Bearer " + tokenFiscal))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Pagamento já estornado"));
     }
 
     @Test
@@ -250,6 +252,58 @@ class ApiIntegrationTest {
         assertEquals("Pagamento duplicado", estornado.getMotivoEstorno());
         assertEquals(loginFiscal, estornado.getEstornadoPor());
         assertNotNull(estornado.getEstornadoEm());
+    }
+
+    @Test
+    void listaEstornosApenasComIncluirEstornados() throws Exception {
+        BoletosPrefeitura boleto = parcelasOrdenadas(criarLancamento(1)).get(0);
+        Long pagamentoId = registrarPagamento(boleto);
+
+        mockMvc.perform(delete("/pagamentos/delete/{id}", pagamentoId)
+                        .param("motivo", "Estorno para histórico")
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isNoContent());
+
+        String semEstornados = mockMvc.perform(get("/pagamentos/findall")
+                        .param("size", "1000")
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> ativos = JsonPath.read(semEstornados, "$.content");
+        assertTrue(ativos.stream().noneMatch(item -> pagamentoId.equals(idDe(item))),
+                "findall sem parâmetro não deve retornar o pagamento estornado");
+
+        String comEstornados = mockMvc.perform(get("/pagamentos/findall")
+                        .param("incluirEstornados", "true")
+                        .param("size", "1000")
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> historico = JsonPath.read(comEstornados, "$.content");
+        Map<String, Object> estornado = historico.stream()
+                .filter(item -> pagamentoId.equals(idDe(item)))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals("ESTORNADO", estornado.get("status"));
+        assertEquals(Boolean.FALSE, estornado.get("ativo"));
+        assertEquals("Estorno para histórico", estornado.get("motivoEstorno"));
+        assertEquals(loginFiscal, estornado.get("estornadoPor"));
+        assertNotNull(estornado.get("estornadoEm"));
+
+        // O histórico continua legível por ATENDENTE e FISCAL (e ADMIN).
+        mockMvc.perform(get("/pagamentos/{id}", pagamentoId)
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ESTORNADO"))
+                .andExpect(jsonPath("$.motivoEstorno").value("Estorno para histórico"))
+                .andExpect(jsonPath("$.estornadoPor").value(loginFiscal))
+                .andExpect(jsonPath("$.estornadoEm").isNotEmpty());
+
+        mockMvc.perform(get("/pagamentos/{id}", pagamentoId)
+                        .header("Authorization", "Bearer " + tokenFiscal))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ESTORNADO"));
     }
 
     @Test
@@ -740,6 +794,10 @@ class ApiIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(resposta, "$.id")).longValue();
+    }
+
+    private Long idDe(final Map<String, Object> pagamento) {
+        return ((Number) pagamento.get("id")).longValue();
     }
 
     private Endereco criarEndereco() {
