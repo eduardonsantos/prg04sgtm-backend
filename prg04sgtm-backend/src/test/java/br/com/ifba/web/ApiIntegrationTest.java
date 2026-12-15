@@ -31,6 +31,7 @@ import br.com.ifba.lancamento.service.LancamentoImpostoIService;
 import br.com.ifba.pagamento.entity.Pagamento;
 import br.com.ifba.pagamento.repository.PagamentoRepository;
 import br.com.ifba.usuario.entity.Usuario;
+import br.com.ifba.usuario.repository.UsuarioRepository;
 import br.com.ifba.usuario.service.UsuarioIService;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
@@ -39,6 +40,7 @@ import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,15 +62,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class ApiIntegrationTest {
 
-    private static final String CPF_VALIDO = "52998224725";
+    private static final String CPF_VALIDO = gerarCpfValido();
 
-    private static final String CPF_VALIDO_2 = "11144477735";
+    private static final String CPF_VALIDO_2 = gerarCpfValidoDiferenteDe(CPF_VALIDO);
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private UsuarioIService usuarioService;
+
+    @Autowired
+    private UsuarioRepository usuarioRepository;
 
     @Autowired
     private ContribuinteIService contribuinteService;
@@ -95,23 +100,33 @@ class ApiIntegrationTest {
 
     private String loginFiscal;
 
+    private String loginAdmin;
+
+    private Long idAdmin;
+
     private String tokenAtendente;
 
     private String tokenFiscal;
+
+    private String tokenAdmin;
 
     @BeforeEach
     void setUp() throws Exception {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
         loginAtendente = "it_atend_" + sufixo;
         loginFiscal = "it_fiscal_" + sufixo;
+        loginAdmin = "it_admin_" + sufixo;
 
         usuarioService.salvar(criarUsuario("Atendente Teste", loginAtendente,
                 "senha123", "ATENDENTE"));
         usuarioService.salvar(criarUsuario("Fiscal Teste", loginFiscal,
                 "senha123", "FISCAL"));
+        idAdmin = usuarioService.salvar(criarUsuario("Admin Teste", loginAdmin,
+                "senha123", "ADMIN")).getId();
 
         tokenAtendente = login(loginAtendente, "senha123");
         tokenFiscal = login(loginFiscal, "senha123");
+        tokenAdmin = login(loginAdmin, "senha123");
     }
 
     @Test
@@ -149,6 +164,64 @@ class ApiIntegrationTest {
                         .header("Authorization", "Bearer " + tokenAtendente))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    void bloqueiaAutoRebaixamentoDePerfil() throws Exception {
+        criarAdminExtra();
+
+        mockMvc.perform(put("/usuarios/update")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoAtualizacaoUsuario(idAdmin, loginAdmin, "FISCAL")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Você não pode alterar o próprio perfil nem desativar a própria conta."));
+
+        assertEquals("ADMIN", usuarioRepository.findById(idAdmin).orElseThrow().getNivelAcesso());
+    }
+
+    @Test
+    void bloqueiaAutodesativacao() throws Exception {
+        criarAdminExtra();
+
+        mockMvc.perform(delete("/usuarios/delete/{id}", idAdmin)
+                        .header("Authorization", "Bearer " + tokenAdmin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Você não pode alterar o próprio perfil nem desativar a própria conta."));
+
+        assertTrue(usuarioRepository.findById(idAdmin).orElseThrow().getAtivo());
+    }
+
+    @Test
+    void bloqueiaRebaixamentoDoUltimoAdminAtivo() throws Exception {
+        inativarOutrosAdminsAtivos(idAdmin);
+
+        mockMvc.perform(put("/usuarios/update")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoAtualizacaoUsuario(idAdmin, loginAdmin, "ATENDENTE")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Não é possível remover o último administrador ativo."));
+
+        assertEquals("ADMIN", usuarioRepository.findById(idAdmin).orElseThrow().getNivelAcesso());
+    }
+
+    @Test
+    void permiteAdminRebaixarOutroAdminQuandoHaDoisAtivos() throws Exception {
+        Usuario outroAdmin = criarAdminExtra();
+
+        mockMvc.perform(put("/usuarios/update")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoAtualizacaoUsuario(outroAdmin.getId(),
+                                outroAdmin.getLogin(), "FISCAL")))
+                .andExpect(status().isNoContent());
+
+        assertEquals("FISCAL",
+                usuarioRepository.findById(outroAdmin.getId()).orElseThrow().getNivelAcesso());
     }
 
     @Test
@@ -698,6 +771,62 @@ class ApiIntegrationTest {
         usuario.setNivelAcesso(nivel);
         usuario.setAtivo(true);
         return usuario;
+    }
+
+    private Usuario criarAdminExtra() {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        return usuarioService.salvar(criarUsuario(
+                "Admin Extra", "it_admx_" + sufixo, "senha123", "ADMIN"));
+    }
+
+    private String corpoAtualizacaoUsuario(Long id, String login, String nivel) {
+        return """
+                {"id": %d, "nome": "Admin Teste", "login": "%s", "nivelAcesso": "%s"}
+                """.formatted(id, login, nivel);
+    }
+
+    /** Deixa apenas o admin informado ativo, para exercitar a regra do último ADMIN. */
+    private void inativarOutrosAdminsAtivos(Long idMantido) {
+        usuarioRepository.findByAtivoTrue().stream()
+                .filter(usuario -> "ADMIN".equalsIgnoreCase(usuario.getNivelAcesso()))
+                .filter(usuario -> !usuario.getId().equals(idMantido))
+                .forEach(usuario -> {
+                    usuario.inativar();
+                    usuarioRepository.save(usuario);
+                });
+    }
+
+    /**
+     * Gera um CPF válido aleatório. O banco de desenvolvimento pode conter os
+     * dados de demonstração, então CPFs fixos colidiriam entre execuções.
+     */
+    private static String gerarCpfValido() {
+        Random random = new Random();
+        int[] digitos = new int[11];
+        for (int i = 0; i < 9; i++) {
+            digitos[i] = random.nextInt(10);
+        }
+        for (int posicao = 9; posicao < 11; posicao++) {
+            int soma = 0;
+            for (int i = 0; i < posicao; i++) {
+                soma += digitos[i] * (posicao + 1 - i);
+            }
+            int resto = (soma * 10) % 11;
+            digitos[posicao] = resto == 10 ? 0 : resto;
+        }
+        StringBuilder cpf = new StringBuilder();
+        for (int digito : digitos) {
+            cpf.append(digito);
+        }
+        return cpf.toString();
+    }
+
+    private static String gerarCpfValidoDiferenteDe(String outro) {
+        String cpf;
+        do {
+            cpf = gerarCpfValido();
+        } while (cpf.equals(outro));
+        return cpf;
     }
 
     private BoletosPrefeitura criarBoletoVencido() {

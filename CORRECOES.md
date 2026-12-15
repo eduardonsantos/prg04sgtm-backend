@@ -97,6 +97,14 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - A validação `@PastOrPresent` foi removida do DTO para que datas passadas e futuras retornem a mesma mensagem de negócio.
 - Testes de integração cobrem data retroativa e data futura; suíte final: 65 testes.
 
+## Etapa 12 — Proteção de administradores e autoalteração
+
+- `UsuarioService` identifica o usuário logado pelo `SecurityContext` (JWT) e bloqueia alteração do próprio `nivelAcesso` e autodesativação com 400: `"Você não pode alterar o próprio perfil nem desativar a própria conta."`.
+- O último `ADMIN` ativo não pode ser rebaixado nem desativado: a contagem de ADMIN ativos é feita no banco antes da mudança, retornando 400 com `"Não é possível remover o último administrador ativo."`.
+- A proteção existente da conta raiz `admin` foi mantida.
+- Testes de integração cobrem auto-rebaixamento, autodesativação, rebaixamento do último ADMIN e o caso permitido (ADMIN rebaixa outro ADMIN com dois ativos).
+- Os CPFs fixos dos testes passaram a ser gerados aleatoriamente (válidos), pois os dados de demonstração no banco de desenvolvimento usavam os mesmos valores.
+
 ## O que ficou de fora (e por quê)
 
 - **Flyway/Liquibase e índices únicos parciais** (achado 11 e parte de 4/12/13): o projeto continua com `ddl-auto=update` sobre um banco já existente. Adotar migrations exigiria baseline do esquema atual e tratamento dos dados legados. A unicidade entre registros ativos foi garantida na camada de serviço com verificações e locks pessimistas.

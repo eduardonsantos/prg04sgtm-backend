@@ -153,6 +153,8 @@ Tokens são stateless, assinados com HMAC e válidos por 8 horas (configurável)
 
 Quem registra pagamento (`ATENDENTE`) **não** pode estornar. O operador do pagamento vem do token, nunca do payload.
 
+Na gestão de usuários, ninguém altera o próprio perfil nem desativa a própria conta, e o último `ADMIN` ativo não pode ser rebaixado ou desativado. A conta raiz `admin` continua protegida contra renomeação, rebaixamento e inativação.
+
 ## Endpoints
 
 Todas as rotas exigem autenticação, exceto `POST /usuarios/login` e as rotas do Swagger.

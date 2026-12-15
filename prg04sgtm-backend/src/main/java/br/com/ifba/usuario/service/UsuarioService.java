@@ -32,7 +32,15 @@ public class UsuarioService implements UsuarioIService {
 
     private final UsuarioRepository usuarioRepository;
 
+    private final UsuarioAutenticadoProvider usuarioAutenticadoProvider;
+
     private final PasswordEncoder passwordEncoder;
+
+    private static final String MENSAGEM_AUTOALTERACAO =
+            "Você não pode alterar o próprio perfil nem desativar a própria conta.";
+
+    private static final String MENSAGEM_ULTIMO_ADMIN =
+            "Não é possível remover o último administrador ativo.";
 
     private static final Logger log = LoggerFactory.getLogger(UsuarioService.class);
     @Override
@@ -57,6 +65,8 @@ public class UsuarioService implements UsuarioIService {
             throw new ResourceNotFoundException("Recurso não encontrado.");
         }
         Usuario usuarioExistente = buscarPorId(id);
+        // Usuário logado vem do JWT (SecurityContext), nunca do payload.
+        Usuario usuarioLogado = usuarioAutenticadoProvider.get();
 
         //para proteger o ADMIN
         if (usuarioExistente.getLogin().equalsIgnoreCase("admin")) {
@@ -68,6 +78,18 @@ public class UsuarioService implements UsuarioIService {
             if (!dadosNovos.getNivelAcesso().equalsIgnoreCase("ADMIN")) {
                 throw new BusinessException("Operação negada: O Administrador padrão não pode ser rebaixado de cargo.");
             }
+        }
+
+        // O último ADMIN ativo não pode ser rebaixado. Verificado antes da regra de
+        // autoalteração para priorizar a mensagem sobre a disponibilidade do sistema.
+        if (ehAdmin(usuarioExistente) && !ehAdmin(dadosNovos)) {
+            garantirNaoEhUltimoAdministradorAtivo();
+        }
+
+        // Ninguém altera o próprio perfil.
+        if (usuarioLogado.getId().equals(usuarioExistente.getId())
+                && !mesmoNivel(usuarioExistente.getNivelAcesso(), dadosNovos.getNivelAcesso())) {
+            throw new BusinessException(MENSAGEM_AUTOALTERACAO);
         }
 
         Optional<Usuario> usuarioComMesmoLogin = usuarioRepository.findByLogin(dadosNovos.getLogin());
@@ -120,10 +142,21 @@ public class UsuarioService implements UsuarioIService {
         }
 
         Usuario usuario = buscarPorId(id);
+        Usuario usuarioLogado = usuarioAutenticadoProvider.get();
 
         // Bloqueia apenas a conta raiz 'admin', permitindo que administradores excluam outros ADMINs
         if (usuario.getLogin().equalsIgnoreCase("admin")) {
             throw new BusinessException("Operação negada: Não é permitido inativar a conta do Administrador principal (admin).");
+        }
+
+        // O último ADMIN ativo não pode ser desativado.
+        if (ehAdmin(usuario)) {
+            garantirNaoEhUltimoAdministradorAtivo();
+        }
+
+        // Ninguém desativa a própria conta.
+        if (usuarioLogado.getId().equals(usuario.getId())) {
+            throw new BusinessException(MENSAGEM_AUTOALTERACAO);
         }
 
         usuario.inativar();
@@ -137,6 +170,27 @@ public class UsuarioService implements UsuarioIService {
         log.info("Listando todos os usuários ativos.");
 
         return usuarioRepository.findByAtivoTrue(pageable);
+    }
+
+    private boolean ehAdmin(final Usuario usuario) {
+        return usuario != null
+                && usuario.getNivelAcesso() != null
+                && "ADMIN".equalsIgnoreCase(usuario.getNivelAcesso().trim());
+    }
+
+    private boolean mesmoNivel(final String atual, final String novo) {
+        return atual != null && novo != null && atual.trim().equalsIgnoreCase(novo.trim());
+    }
+
+    /**
+     * Conta os ADMIN ativos no banco antes de aceitar um rebaixamento ou
+     * desativação, impedindo que o sistema fique sem administrador.
+     */
+    private void garantirNaoEhUltimoAdministradorAtivo() {
+        long adminsAtivos = usuarioRepository.countByNivelAcessoIgnoreCaseAndAtivoTrue("ADMIN");
+        if (adminsAtivos <= 1) {
+            throw new BusinessException(MENSAGEM_ULTIMO_ADMIN);
+        }
     }
 
     // Método para ser usado pela tela de login

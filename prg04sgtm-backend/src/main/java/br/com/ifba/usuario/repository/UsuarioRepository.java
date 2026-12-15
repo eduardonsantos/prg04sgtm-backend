@@ -21,4 +21,5 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long>{
     public Optional<Usuario> findByLogin(String login);
     List<Usuario> findByAtivoTrue();
     Page<Usuario> findByAtivoTrue(Pageable pageable);
+    long countByNivelAcessoIgnoreCaseAndAtivoTrue(String nivelAcesso);
 }
