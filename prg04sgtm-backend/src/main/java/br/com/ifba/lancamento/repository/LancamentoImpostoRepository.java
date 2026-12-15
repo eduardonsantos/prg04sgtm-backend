@@ -54,6 +54,18 @@ public interface LancamentoImpostoRepository extends JpaRepository<LancamentoImp
             @Param("imovelId") Long imovelId,
             @Param("ano") Integer ano);
 
+    /**
+     * Mesma regra de duplicidade de IPTU, ignorando o próprio lançamento (usado
+     * na edição de um lançamento existente).
+     */
+    @Query("select count(l) from LancamentoImposto l "
+            + "where l.imovel.id = :imovelId and l.ano = :ano and l.ativo = true "
+            + "and type(l.imposto) = ImpostoIPTU and l.id <> :lancamentoId")
+    long countOutroIptuAtivoPorImovelEAno(
+            @Param("imovelId") Long imovelId,
+            @Param("ano") Integer ano,
+            @Param("lancamentoId") Long lancamentoId);
+
     @Query(
             "select coalesce(sum(l.valorTotalCalculado), 0) from LancamentoImposto l "
             + "where l.ativo = true")

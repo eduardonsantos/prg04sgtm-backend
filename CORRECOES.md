@@ -105,6 +105,14 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - Testes de integração cobrem auto-rebaixamento, autodesativação, rebaixamento do último ADMIN e o caso permitido (ADMIN rebaixa outro ADMIN com dois ativos).
 - Os CPFs fixos dos testes passaram a ser gerados aleatoriamente (válidos), pois os dados de demonstração no banco de desenvolvimento usavam os mesmos valores.
 
+## Etapa 13 — IPTU único por exercício e detalhes do pagamento
+
+- `ImpostoService`: cadastro e edição de IPTU ativo com exercício já ocupado por outro IPTU ativo retornam 400 com `"Já existe um IPTU ativo para o exercício XXXX."`; na edição o próprio registro é ignorado.
+- `LancamentoImpostoService`: duplicidade validada por imóvel + exercício + tipo de imposto (IPTU), inclusive na troca de imposto de um lançamento existente (consulta que ignora o próprio lançamento).
+- `PagamentoGetResponseDto`: expõe `numeroParcela`, `totalParcelas`, `dataVencimento` e `contribuinteNome` do boleto.
+- Confirmado por teste que `GET /pagamentos/findall?incluirEstornados=true` retorna `motivoEstorno`, `estornadoPor` e `estornadoEm`.
+- Testes de integração cobrem IPTU duplicado no cadastro, edição do próprio IPTU, edição para exercício ocupado e duplicidade de lançamento por tipo. Suíte final: 72 testes.
+
 ## O que ficou de fora (e por quê)
 
 - **Flyway/Liquibase e índices únicos parciais** (achado 11 e parte de 4/12/13): o projeto continua com `ddl-auto=update` sobre um banco já existente. Adotar migrations exigiria baseline do esquema atual e tratamento dos dados legados. A unicidade entre registros ativos foi garantida na camada de serviço com verificações e locks pessimistas.

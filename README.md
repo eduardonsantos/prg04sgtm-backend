@@ -248,12 +248,15 @@ Retorna total lançado, total arrecadado, total em aberto, total vencido e quant
 ## Regras principais
 
 - Valores monetários, áreas e alíquotas usam `BigDecimal` (dinheiro com 2 casas, `HALF_EVEN`).
+- Só existe um IPTU ativo por exercício; cadastro ou edição em conflito retorna 400 (o próprio registro é ignorado na edição).
+- Lançamento duplicado é barrado por imóvel + exercício + tipo de imposto (IPTU), mesmo que o imposto escolhido seja outro.
 - A soma das parcelas é exatamente igual ao total do lançamento; o resto dos centavos vai para a primeira parcela.
 - O valor venal do imóvel é usado quando maior que zero; caso contrário, é calculado pela metragem com os valores de m² configurados.
 - Boleto vencido recebe multa única + juros simples pro rata dia.
 - O pagamento exige boleto ativo, `PENDENTE`/`VENCIDO`, valor igual ao total atualizado e `dataPagamento` igual a hoje (fuso `America/Bahia`); omitir a data usa hoje.
 - O status `PAGO` só é definido pelo fluxo de pagamento; PATCH/PUT não podem defini-lo.
 - A baixa e o estorno usam lock pessimista e `@Version` para evitar pagamento duplicado.
+- A resposta de pagamento traz, além dos dados do pagamento e da trilha de estorno, `numeroParcela`, `totalParcelas`, `dataVencimento` e `contribuinteNome` do boleto. `GET /pagamentos/findall?incluirEstornados=true` retorna os estornados com `motivoEstorno`, `estornadoPor` e `estornadoEm`.
 - Lançamento com boleto pago não pode ser inativado.
 - CPF/CNPJ são validados pelos dígitos verificadores e únicos entre contribuintes ativos.
 

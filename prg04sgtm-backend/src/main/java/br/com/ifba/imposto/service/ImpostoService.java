@@ -45,6 +45,7 @@ public class ImpostoService implements ImpostoIService {
             throw new BusinessException("Dados inválidos para criação.");
         }
         validarImposto(imposto);
+        validarIptuUnicoPorExercicio(imposto);
         return impostoRepository.save(imposto);
     }
 
@@ -71,6 +72,7 @@ public class ImpostoService implements ImpostoIService {
         }
 
         validarImposto(impostoExistente);
+        validarIptuUnicoPorExercicio(impostoExistente);
         return impostoRepository.save(impostoExistente);
     }
 
@@ -133,6 +135,27 @@ public class ImpostoService implements ImpostoIService {
             return atual != novo;
         }
         return atual.compareTo(novo) != 0;
+    }
+
+    /**
+     * Só pode existir um IPTU ativo por exercício. Na edição o próprio registro
+     * é ignorado na comparação.
+     */
+    private void validarIptuUnicoPorExercicio(Imposto imposto) {
+        if (!(imposto instanceof ImpostoIPTU)
+                || !Boolean.TRUE.equals(imposto.getAtivo())
+                || imposto.getAnoExercicio() == null) {
+            return;
+        }
+        boolean outroAtivo = impostoRepository
+                .findByAnoExercicioAndAtivoTrue(imposto.getAnoExercicio()).stream()
+                .filter(ImpostoIPTU.class::isInstance)
+                .anyMatch(outro -> !Objects.equals(outro.getId(), imposto.getId()));
+        if (outroAtivo) {
+            throw new BusinessException(
+                    "Já existe um IPTU ativo para o exercício "
+                    + imposto.getAnoExercicio() + ".");
+        }
     }
 
     // Validação centralizada

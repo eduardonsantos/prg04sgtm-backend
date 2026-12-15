@@ -4,6 +4,7 @@ import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 
 import br.com.ifba.imposto.entity.Imposto;
+import br.com.ifba.imposto.entity.ImpostoIPTU;
 import br.com.ifba.imposto.repository.ImpostoRepository;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.imovel.repository.ImovelRepository;
@@ -168,6 +169,15 @@ public class LancamentoImpostoService implements LancamentoImpostoIService {
                 throw new BusinessException(
                         "O ano de exercício do novo imposto deve coincidir com o ano "
                         + "do lançamento.");
+            }
+
+            if (novoImposto instanceof ImpostoIPTU
+                    && lancamentoRepository.countOutroIptuAtivoPorImovelEAno(
+                            existente.getImovel().getId(), existente.getAno(),
+                            existente.getId()) > 0) {
+                throw new BusinessException(
+                        "Já existe um lançamento ativo de IPTU para este imóvel no ano "
+                        + existente.getAno() + ".");
             }
 
             BigDecimal valorTotal = novoImposto

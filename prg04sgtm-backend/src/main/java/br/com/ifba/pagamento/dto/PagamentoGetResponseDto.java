@@ -35,6 +35,18 @@ public class PagamentoGetResponseDto {
     @JsonProperty(value = "boletoId")
     private Long boletoId;
 
+    @JsonProperty(value = "numeroParcela")
+    private Integer numeroParcela;
+
+    @JsonProperty(value = "totalParcelas")
+    private Integer totalParcelas;
+
+    @JsonProperty(value = "dataVencimento")
+    private LocalDate dataVencimento;
+
+    @JsonProperty(value = "contribuinteNome")
+    private String contribuinteNome;
+
     @JsonProperty(value = "usuarioId")
     private Long usuarioId;
 
@@ -63,6 +75,25 @@ public class PagamentoGetResponseDto {
         Long boletoId = pagamento.getBoletoPrefeitura() != null
             ? pagamento.getBoletoPrefeitura().getId()
             : null;
+        Integer numeroParcela = pagamento.getBoletoPrefeitura() != null
+            ? pagamento.getBoletoPrefeitura().getNumeroParcela()
+            : null;
+        LocalDate dataVencimento = pagamento.getBoletoPrefeitura() != null
+            ? pagamento.getBoletoPrefeitura().getDataVencimento()
+            : null;
+        Integer totalParcelas = null;
+        String contribuinteNome = null;
+        if (pagamento.getBoletoPrefeitura() != null
+                && pagamento.getBoletoPrefeitura().getLancamentoImposto() != null) {
+            totalParcelas = pagamento.getBoletoPrefeitura()
+                .getLancamentoImposto().getBoletos().size();
+            if (pagamento.getBoletoPrefeitura().getLancamentoImposto().getImovel() != null
+                    && pagamento.getBoletoPrefeitura().getLancamentoImposto()
+                        .getImovel().getContribuinte() != null) {
+                contribuinteNome = pagamento.getBoletoPrefeitura().getLancamentoImposto()
+                    .getImovel().getContribuinte().getNome();
+            }
+        }
         Long usuarioId = pagamento.getUsuario() != null ? pagamento.getUsuario().getId() : null;
         String usuarioNome = pagamento.getUsuario() != null ? pagamento.getUsuario().getNome() : null;
 
@@ -73,6 +104,10 @@ public class PagamentoGetResponseDto {
             pagamento.getStatus(),
             pagamento.getAtivo(),
             boletoId,
+            numeroParcela,
+            totalParcelas,
+            dataVencimento,
+            contribuinteNome,
             usuarioId,
             usuarioNome,
             pagamento.getMeioPagamento(),

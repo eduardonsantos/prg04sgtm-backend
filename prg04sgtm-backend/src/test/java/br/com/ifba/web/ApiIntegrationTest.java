@@ -24,7 +24,9 @@ import br.com.ifba.endereco.entity.Endereco;
 import br.com.ifba.imovel.entity.Imovel;
 import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.imovel.service.ImovelIService;
+import br.com.ifba.imposto.entity.Imposto;
 import br.com.ifba.imposto.entity.ImpostoIPTU;
+import br.com.ifba.imposto.repository.ImpostoRepository;
 import br.com.ifba.imposto.service.ImpostoIService;
 import br.com.ifba.lancamento.entity.LancamentoImposto;
 import br.com.ifba.lancamento.service.LancamentoImpostoIService;
@@ -85,6 +87,9 @@ class ApiIntegrationTest {
     private ImpostoIService impostoService;
 
     @Autowired
+    private ImpostoRepository impostoRepository;
+
+    @Autowired
     private LancamentoImpostoIService lancamentoService;
 
     @Autowired
@@ -112,6 +117,7 @@ class ApiIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        inativarIptusExistentes();
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
         loginAtendente = "it_atend_" + sufixo;
         loginFiscal = "it_fiscal_" + sufixo;
@@ -308,6 +314,10 @@ class ApiIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.meioPagamento").value("PIX"))
                 .andExpect(jsonPath("$.codigoAutenticacao").value("AUTH-123"))
+                .andExpect(jsonPath("$.numeroParcela").value(1))
+                .andExpect(jsonPath("$.totalParcelas").value(1))
+                .andExpect(jsonPath("$.dataVencimento").value(boleto.getDataVencimento().toString()))
+                .andExpect(jsonPath("$.contribuinteNome").value("Contribuinte Teste"))
                 .andReturn().getResponse().getContentAsString();
         Long pagamentoId = ((Number) JsonPath.read(resposta, "$.id")).longValue();
 
@@ -573,11 +583,57 @@ class ApiIntegrationTest {
         ImpostoIPTU primeiro = criarImposto(sufixo);
         salvarLancamento(novoLancamento(imovel, primeiro), 1);
 
-        ImpostoIPTU segundo = criarImposto(sufixo + "B");
+        // Bypass da regra de IPTU único por exercício para simular dado legado:
+        // a duplicidade do lançamento deve ser barrada pelo tipo do imposto.
+        ImpostoIPTU segundo = (ImpostoIPTU) impostoRepository.save(
+                novoIptu(sufixo + "B", primeiro.getAnoExercicio()));
 
         BusinessException erro = assertThrows(BusinessException.class,
                 () -> salvarLancamento(novoLancamento(imovel, segundo), 1));
         assertTrue(erro.getMessage().contains("IPTU"));
+    }
+
+    @Test
+    void bloqueiaSegundoIptuAtivoNoMesmoExercicio() {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        ImpostoIPTU primeiro = criarImposto(sufixo);
+
+        BusinessException erro = assertThrows(BusinessException.class,
+                () -> criarImposto(sufixo + "B"));
+
+        assertEquals("Já existe um IPTU ativo para o exercício "
+                + primeiro.getAnoExercicio() + ".", erro.getMessage());
+    }
+
+    @Test
+    void permiteEditarOProprioIptuNoMesmoExercicio() {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        ImpostoIPTU imposto = criarImposto(sufixo);
+
+        ImpostoIPTU dadosNovos = novoIptu(sufixo + "-edit", imposto.getAnoExercicio());
+        dadosNovos.setAliquotaTerreno(new BigDecimal("2.0000"));
+
+        Imposto atualizado = impostoService.atualizar(imposto.getId(), dadosNovos);
+
+        assertEquals(new BigDecimal("2.0000"),
+                ((ImpostoIPTU) atualizado).getAliquotaTerreno());
+        assertEquals(imposto.getAnoExercicio(), atualizado.getAnoExercicio());
+    }
+
+    @Test
+    void bloqueiaEditarIptuParaExercicioDeOutroAtivo() {
+        String sufixo = UUID.randomUUID().toString().substring(0, 8);
+        ImpostoIPTU primeiro = criarImposto(sufixo);
+        ImpostoIPTU segundo = (ImpostoIPTU) impostoService.salvar(
+                novoIptu(sufixo + "B", primeiro.getAnoExercicio() - 1));
+
+        ImpostoIPTU dadosNovos = novoIptu(sufixo + "B-edit", primeiro.getAnoExercicio());
+
+        BusinessException erro = assertThrows(BusinessException.class,
+                () -> impostoService.atualizar(segundo.getId(), dadosNovos));
+
+        assertEquals("Já existe um IPTU ativo para o exercício "
+                + primeiro.getAnoExercicio() + ".", erro.getMessage());
     }
 
     @Test
@@ -870,13 +926,31 @@ class ApiIntegrationTest {
     }
 
     private ImpostoIPTU criarImposto(String sufixo) {
+        return (ImpostoIPTU) impostoService.salvar(
+                novoIptu(sufixo, LocalDate.now().getYear()));
+    }
+
+    private ImpostoIPTU novoIptu(String sufixo, int ano) {
         ImpostoIPTU imposto = new ImpostoIPTU();
         imposto.setDescricao("IPTU Teste " + sufixo);
-        imposto.setAnoExercicio(LocalDate.now().getYear());
+        imposto.setAnoExercicio(ano);
         imposto.setAliquotaTerreno(new BigDecimal("1.0000"));
         imposto.setAliquotaConstrucao(new BigDecimal("1.0000"));
         imposto.setAtivo(true);
-        return (ImpostoIPTU) impostoService.salvar(imposto);
+        return imposto;
+    }
+
+    /**
+     * Isola o teste dos IPTUs já persistidos no banco de desenvolvimento
+     * (a transação do teste é revertida ao final).
+     */
+    private void inativarIptusExistentes() {
+        impostoRepository.findByAtivoTrue().stream()
+                .filter(ImpostoIPTU.class::isInstance)
+                .forEach(imposto -> {
+                    imposto.inativar();
+                    impostoRepository.save(imposto);
+                });
     }
 
     private LancamentoImposto novoLancamento(Imovel imovel, ImpostoIPTU imposto) {
