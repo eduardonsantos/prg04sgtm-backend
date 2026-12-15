@@ -4,6 +4,7 @@
  */
 package br.com.ifba.usuario.service;
 
+import br.com.ifba.usuario.dto.AlterarSenhaRequestDto;
 import br.com.ifba.usuario.entity.Usuario;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,5 +19,6 @@ public interface UsuarioIService {
     Usuario buscarPorId(Long id);
     Page<Usuario> findAll(Pageable pageable);
     void inativar(Long id);
+    void alterarMinhaSenha(AlterarSenhaRequestDto dto);
     Usuario autenticar(String login, String senha);
 }

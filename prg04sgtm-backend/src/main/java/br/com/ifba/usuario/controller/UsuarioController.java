@@ -2,6 +2,7 @@ package br.com.ifba.usuario.controller;
 
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.infrastructure.security.JwtService;
+import br.com.ifba.usuario.dto.AlterarSenhaRequestDto;
 import br.com.ifba.usuario.dto.LoginRequestDto;
 import br.com.ifba.usuario.dto.LoginResponseDto;
 import br.com.ifba.usuario.dto.UsuarioPostRequestDto;
@@ -18,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -121,6 +123,22 @@ public class UsuarioController {
     @DeleteMapping(path = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> delete(@PathVariable("id") Long id) {
         usuarioService.inativar(id);
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
+    /**
+     * Responsabilidade: Permitir que o usuário autenticado altere a própria senha.
+     *
+     * @author eduardo
+     * @apiNote Exige a senha atual e libera a rota para qualquer perfil autenticado.
+     * @param dto senha atual e nova senha
+     * @return ResponseEntity com status 204 No Content
+     */
+    @PatchMapping(path = "/minha-senha",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> alterarMinhaSenha(@Valid @RequestBody AlterarSenhaRequestDto dto) {
+        usuarioService.alterarMinhaSenha(dto);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 

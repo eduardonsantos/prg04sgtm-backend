@@ -122,6 +122,13 @@ Referência: `RELATORIO_AUDITORIA.md`. Trabalho realizado por etapas no módulo 
 - `IPTU_FERIADOS_MUNICIPAIS` passa a ter fallback `05-06,08-12` (Central-BA) em `application.properties` e `application-prod.properties`, mantendo a variável de ambiente como sobrescrita; teste cobre 2027-05-06 e 2027-08-12.
 - Testes de integração: `FISCAL` recebe 403 ao criar/editar/inativar imposto e `GERENTE` executa as três ações. Suíte final: 74 testes.
 
+## Etapa 15 — Alteração da própria senha e redefinição pelo ADMIN
+
+- `PATCH /usuarios/minha-senha` liberado para qualquer perfil autenticado (`ADMIN`, `GERENTE`, `FISCAL`, `ATENDENTE`), com `senhaAtual` e `novaSenha` obrigatórias.
+- `UsuarioService.alterarMinhaSenha`: usuário obtido do `SecurityContext` (nunca do payload), conferência da senha atual com `PasswordEncoder.matches`, bloqueio de nova senha igual à atual, validação da regra de força (mínimo 6 caracteres, letra e número) e gravação do novo hash BCrypt. Erros de negócio retornam 400.
+- `PUT /usuarios/update`: campo `senha` opcional. Quando preenchido, a força é validada e o hash BCrypt é atualizado; quando nulo ou vazio, a senha atual é preservada, mantendo as travas da conta `admin` e do último `ADMIN`.
+- Testes de integração cobrem alteração pelo `FISCAL` (204 e login com a nova senha), `senhaAtual` incorreta (400), nova senha igual à atual (400), senha fraca (400) e redefinição pelo `ADMIN` via `PUT`, incluindo preservação da senha quando o campo não é enviado. Suíte final: 77 testes.
+
 ## O que ficou de fora (e por quê)
 
 - **Flyway/Liquibase e índices únicos parciais** (achado 11 e parte de 4/12/13): o projeto continua com `ddl-auto=update` sobre um banco já existente. Adotar migrations exigiria baseline do esquema atual e tratamento dos dados legados. A unicidade entre registros ativos foi garantida na camada de serviço com verificações e locks pessimistas.

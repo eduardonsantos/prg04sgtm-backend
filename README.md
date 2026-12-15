@@ -154,7 +154,7 @@ Tokens são stateless, assinados com HMAC e válidos por 8 horas (configurável)
 
 Quem registra pagamento (`ATENDENTE`) **não** pode estornar. O operador do pagamento vem do token, nunca do payload. Apenas `ADMIN` e `GERENTE` criam, editam ou inativam impostos; `FISCAL` e `ATENDENTE` apenas consultam.
 
-Na gestão de usuários, ninguém altera o próprio perfil nem desativa a própria conta, e o último `ADMIN` ativo não pode ser rebaixado ou desativado. A conta raiz `admin` continua protegida contra renomeação, rebaixamento e inativação.
+Na gestão de usuários, ninguém altera o próprio perfil nem desativa a própria conta, e o último `ADMIN` ativo não pode ser rebaixado ou desativado. A conta raiz `admin` continua protegida contra renomeação, rebaixamento e inativação. O `ADMIN` pode redefinir a senha de outro usuário em `PUT /usuarios/update` enviando o campo opcional `senha`; se ele for omitido ou vier vazio, a senha atual é preservada. Qualquer perfil autenticado pode trocar a própria senha em `PATCH /usuarios/minha-senha`, informando `senhaAtual` e `novaSenha`.
 
 ## Endpoints
 
@@ -169,6 +169,7 @@ Todas as rotas exigem autenticação, exceto `POST /usuarios/login` e as rotas d
 | GET | `/findall` | ADMIN |
 | GET | `/{id}` | ADMIN |
 | PUT | `/update` | ADMIN |
+| PATCH | `/minha-senha` | autenticado |
 | DELETE | `/delete/{id}` | ADMIN |
 
 ### Contribuintes (`/contribuintes`)

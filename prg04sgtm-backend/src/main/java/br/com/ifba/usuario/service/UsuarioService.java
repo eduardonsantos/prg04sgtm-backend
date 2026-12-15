@@ -8,6 +8,7 @@ import br.com.ifba.infrastructure.exception.BusinessException;
 import br.com.ifba.infrastructure.exception.ResourceNotFoundException;
 
 import br.com.ifba.infrastructure.util.StringUtil;
+import br.com.ifba.usuario.dto.AlterarSenhaRequestDto;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.repository.UsuarioRepository;
 import java.util.Optional;
@@ -170,6 +171,35 @@ public class UsuarioService implements UsuarioIService {
         log.info("Listando todos os usuários ativos.");
 
         return usuarioRepository.findByAtivoTrue(pageable);
+    }
+
+    @Override
+    public void alterarMinhaSenha(AlterarSenhaRequestDto dto) {
+        log.info("Iniciando alteração de senha do usuário autenticado.");
+        if (dto == null) {
+            throw new BusinessException("Os dados da senha não foram preenchidos.");
+        }
+
+        // O usuário vem do JWT (SecurityContext), nunca do payload.
+        Usuario usuarioAutenticado = usuarioAutenticadoProvider.get();
+
+        if (StringUtil.isNullOrEmpty(dto.getSenhaAtual())
+                || !passwordEncoder.matches(dto.getSenhaAtual(), usuarioAutenticado.getSenha())) {
+            log.warn("Tentativa de alteração de senha com senha atual incorreta para o usuário ID: {}.",
+                    usuarioAutenticado.getId());
+            throw new BusinessException("Senha atual incorreta.");
+        }
+
+        if (dto.getNovaSenha() != null && dto.getNovaSenha().equals(dto.getSenhaAtual())) {
+            throw new BusinessException("A nova senha deve ser diferente da senha atual.");
+        }
+
+        validarSenha(dto.getNovaSenha());
+
+        usuarioAutenticado.setSenha(passwordEncoder.encode(dto.getNovaSenha()));
+        usuarioRepository.save(usuarioAutenticado);
+
+        log.info("Senha do usuário ID {} alterada com sucesso.", usuarioAutenticado.getId());
     }
 
     private boolean ehAdmin(final Usuario usuario) {

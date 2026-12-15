@@ -181,6 +181,93 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void fiscalAlteraPropriaSenhaComSucesso() throws Exception {
+        mockMvc.perform(patch("/usuarios/minha-senha")
+                        .header("Authorization", "Bearer " + tokenFiscal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"senhaAtual":"senha123","novaSenha":"novaSenha456"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/usuarios/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"%s","senha":"novaSenha456"}
+                                """.formatted(loginFiscal)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
+
+        // A senha antiga deixa de autenticar.
+        mockMvc.perform(post("/usuarios/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"%s","senha":"senha123"}
+                                """.formatted(loginFiscal)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejeitaAlteracaoDeSenhaComSenhaAtualIncorretaOuRepetida() throws Exception {
+        mockMvc.perform(patch("/usuarios/minha-senha")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"senhaAtual":"senhaErrada1","novaSenha":"novaSenha456"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Senha atual incorreta."));
+
+        mockMvc.perform(patch("/usuarios/minha-senha")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"senhaAtual":"senha123","novaSenha":"senha123"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "A nova senha deve ser diferente da senha atual."));
+
+        mockMvc.perform(patch("/usuarios/minha-senha")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"senhaAtual":"senha123","novaSenha":"semNumero"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "A senha deve conter pelo menos uma letra e um número."));
+
+        // Nada foi alterado: o login continua com a senha original.
+        assertNotNull(login(loginAtendente, "senha123"));
+    }
+
+    @Test
+    void adminRedefineSenhaDeOutroUsuarioEPreservaQuandoNaoEnviada() throws Exception {
+        Usuario atendente = usuarioRepository.findByLogin(loginAtendente).orElseThrow();
+
+        mockMvc.perform(put("/usuarios/update")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"id": %d, "nome": "Atendente Teste", "login": "%s",
+                                 "nivelAcesso": "ATENDENTE", "senha": "redefinida456"}
+                                """.formatted(atendente.getId(), loginAtendente)))
+                .andExpect(status().isNoContent());
+
+        assertNotNull(login(loginAtendente, "redefinida456"));
+
+        // Sem o campo senha, a edição preserva a senha atual.
+        mockMvc.perform(put("/usuarios/update")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpoAtualizacaoUsuario(atendente.getId(), loginAtendente, "ATENDENTE")))
+                .andExpect(status().isNoContent());
+
+        assertNotNull(login(loginAtendente, "redefinida456"));
+    }
+
+    @Test
     void fiscalSoConsultaImpostoEnquantoGerenteAdministra() throws Exception {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
         int ano = LocalDate.now().getYear();
